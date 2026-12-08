@@ -304,7 +304,7 @@ class SupaStore {
   }
   async _req(path, { method = 'GET', body, headers = {} } = {}) {
     const tok = await this._token();
-    const r = await fetch(`${this.url}/rest/v1/${path}`, { method, headers: { apikey: this.key, Authorization: 'Bearer ' + (tok || this.key), 'Content-Type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(`${this.url}/rest/v1/${path}`, { method, headers: { apikey: this.key, ...(tok ? { Authorization: 'Bearer ' + tok } : (/^eyJ/.test(this.key) ? { Authorization: 'Bearer ' + this.key } : {})), 'Content-Type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 204) return null;
     const j = await r.json().catch(() => null);
     if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('Error ' + r.status));
