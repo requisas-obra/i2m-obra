@@ -6,7 +6,7 @@
      (Project Settings › API): "Project URL" y la llave "anon public".
    ===================================================================== */
 window.I2M_CONFIG = {
-  supabaseUrl: '',      // ej. 'https://abcdxyz.supabase.co'
-  supabaseKey: '',      // ej. 'eyJhbGciOi...'  (llave anon public)
+supabaseUrl: 'https://mrtxhlhpkjyjvorbfwys.supabase.co',      // ej. 'https://abcdxyz.supabase.co'
+supabaseKey: 'sb_publishable_JfGjSh5MA631TrBtE5bDOQ_r-xIyZ3R',
   empresa: 'I2M'
 };
