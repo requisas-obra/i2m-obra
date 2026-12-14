@@ -76,6 +76,7 @@ const ICONS = {
   building: '<path d="M4 21V5l8-2v18M12 7l8 2v12"/><path d="M7.5 8h1M7.5 12h1M7.5 16h1M15.5 12h1M15.5 16h1M2 21h20"/>',
   down: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
   up: '<path d="M12 20V9M7 13.5l5-5 5 5M5 4h14"/>',
+  send: '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5Z"/>',
   edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4V8Z"/><circle cx="12" cy="13" r="3.5"/>',
   file: '<path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
@@ -136,8 +137,9 @@ const PERMS = [
   ['cerrar_semana', 'Cerrar y reabrir semanas de asistencia', 'Cerrar semana'],
   ['nomina_mex', 'Nómina de mexicanos', 'Nómina MEX'],
   ['ver_cuentas', 'Ver cuentas bancarias', 'Cuentas'],
+  ['ver_documentos', 'Ver fotos de documentos de identidad', 'Documentos'],
 ];
-const RH_ALL = ['ver_personal', 'editar_personal', 'importar_integra', 'checar_asistencia', 'corregir_asistencia', 'capturar_he', 'autorizar_he', 'ver_nomina', 'cerrar_nomina', 'ver_sueldos', 'cerrar_semana', 'nomina_mex', 'ver_cuentas'];
+const RH_ALL = ['ver_personal', 'editar_personal', 'importar_integra', 'checar_asistencia', 'corregir_asistencia', 'capturar_he', 'autorizar_he', 'ver_nomina', 'cerrar_nomina', 'ver_sueldos', 'cerrar_semana', 'nomina_mex', 'ver_cuentas', 'ver_documentos'];
 const BASE = {
   director: PERMS.map(p => p[0]),
   gerente: ['ver_explosion', 'ver_precios', 'crear_requisa', 'ver_todas_requisas', 'especificar', 'autorizar_requisa', 'ver_oc', 'crear_oc', 'autorizar_oc', 'almacen', 'ver_balance', 'ver_reportes', 'editar_catalogo', 'cargar_presupuesto', 'ver_personal', 'autorizar_he', 'ver_nomina'],
@@ -205,10 +207,10 @@ const can = {
 // ---------------------------------------------------------------------
 // Capa de datos
 // ---------------------------------------------------------------------
-const TABLAS = ['obras', 'perfiles', 'insumos', 'presupuesto', 'requisiciones', 'req_items', 'ordenes_compra', 'oc_items', 'movimientos', 'mov_items', 'bitacora', 'proveedores', 'cotizaciones', 'minimos', 'adjuntos', 'trabajadores', 'trabajadores_priv', 'importaciones_integra', 'asistencias', 'horas_extras', 'nominas', 'trabajadores_banco', 'cierres_semana', 'nomina_ajustes'];
+const TABLAS = ['obras', 'perfiles', 'insumos', 'presupuesto', 'requisiciones', 'req_items', 'ordenes_compra', 'oc_items', 'movimientos', 'mov_items', 'bitacora', 'proveedores', 'cotizaciones', 'minimos', 'adjuntos', 'trabajadores', 'trabajadores_priv', 'importaciones_integra', 'asistencias', 'horas_extras', 'nominas', 'trabajadores_banco', 'cierres_semana', 'nomina_ajustes', 'trabajador_docs'];
 
 class DemoStore {
-  constructor() { this.key = 'i2m_demo_v7'; this.mem = null; }
+  constructor() { this.key = 'i2m_demo_v9'; this.mem = null; }
   _load() {
     if (this.mem) return;
     try { this.mem = JSON.parse(localStorage.getItem(this.key) || 'null'); } catch (e) { this.mem = null; }
@@ -260,7 +262,7 @@ class DemoStore {
       ordenes_compra: oc, oc_items: m.oc_items.filter(x => oid.has(x.oc_id)), movimientos: mov, mov_items: m.mov_items.filter(x => mid.has(x.mov_id)),
       bitacora: m.bitacora.filter(o).slice(-200),
       proveedores: (m.proveedores || []).slice(), cotizaciones: (m.cotizaciones || []).filter(o), minimos: (m.minimos || []).filter(o), adjuntos: (m.adjuntos || []).filter(o),
-      trabajadores: (m.trabajadores || []).slice(), trab_priv: (m.trabajadores_priv || []).slice(), importaciones: (m.importaciones_integra || []).slice(), nominas: (m.nominas || []).filter(o), trab_banco: (m.trabajadores_banco || []).slice(), cierres: (m.cierres_semana || []).filter(o), ajustes: (m.nomina_ajustes || []).filter(o),
+      trabajadores: (m.trabajadores || []).slice(), trab_priv: (m.trabajadores_priv || []).slice(), importaciones: (m.importaciones_integra || []).slice(), nominas: (m.nominas || []).filter(o), trab_banco: (m.trabajadores_banco || []).slice(), cierres: (m.cierres_semana || []).filter(o), ajustes: (m.nomina_ajustes || []).filter(o), trab_docs: (m.trabajador_docs || []).slice(),
       asistencias: (m.asistencias || []).filter(x => o(x) && x.fecha >= RH_DESDE()), horas_extras: (m.horas_extras || []).filter(x => o(x) && x.fecha >= RH_DESDE()),
       traspasos_in: m.movimientos.filter(x => x.obra_destino_id === obraId), traspasos_in_items: m.mov_items.filter(x => m.movimientos.some(y => y.id === x.mov_id && y.obra_destino_id === obraId)),
     };
@@ -335,7 +337,7 @@ class SupaStore {
     const o = `obra_id=eq.${obraId}`;
     const strip = (rows, k) => rows.map(r => { delete r[k]; return r; });
     const desde = RH_DESDE();
-    const [obras, perfiles, insumos, presupuesto, requisiciones, req_items, ordenes_compra, oc_items, movimientos, mov_items, bitacora, proveedores, cotizaciones, minimos, adjuntos, traspasos_in, traspasos_in_items, trabajadores, trab_priv, importaciones, nominas, asistencias, horas_extras, trab_banco, cierres, ajustes] = await Promise.all([
+    const [obras, perfiles, insumos, presupuesto, requisiciones, req_items, ordenes_compra, oc_items, movimientos, mov_items, bitacora, proveedores, cotizaciones, minimos, adjuntos, traspasos_in, traspasos_in_items, trabajadores, trab_priv, importaciones, nominas, asistencias, horas_extras, trab_banco, cierres, ajustes, trab_docs] = await Promise.all([
       this._all('obras?select=*&order=nombre'),
       this._all('perfiles?select=*&order=nombre'),
       this._all('insumos?select=*&order=clave'),
@@ -362,8 +364,9 @@ class SupaStore {
       this._all('trabajadores_banco?select=*').catch(() => []),
       obraId ? this._all(`cierres_semana?select=*&${o}`).catch(() => []) : [],
       obraId ? this._all(`nomina_ajustes?select=*&${o}`).catch(() => []) : [],
+      this._all('trabajador_docs?select=*').catch(() => []),
     ]);
-    return { obras, perfiles, insumos, presupuesto, requisiciones, req_items, ordenes_compra, oc_items, movimientos, mov_items, bitacora: (bitacora || []).reverse(), proveedores, cotizaciones, minimos, adjuntos, traspasos_in, traspasos_in_items, trabajadores, trab_priv, importaciones, nominas, asistencias, horas_extras, trab_banco, cierres, ajustes };
+    return { obras, perfiles, insumos, presupuesto, requisiciones, req_items, ordenes_compra, oc_items, movimientos, mov_items, bitacora: (bitacora || []).reverse(), proveedores, cotizaciones, minimos, adjuntos, traspasos_in, traspasos_in_items, trabajadores, trab_priv, importaciones, nominas, asistencias, horas_extras, trab_banco, cierres, ajustes, trab_docs };
   }
   async insert(t, rows) {
     const out = [];
@@ -376,15 +379,15 @@ class SupaStore {
   async rangoRH(obraId, desde) { const [asistencias, horas_extras] = await Promise.all([this._all(`asistencias?select=*&obra_id=eq.${obraId}&fecha=gte.${desde}`), this._all(`horas_extras?select=*&obra_id=eq.${obraId}&fecha=gte.${desde}`)]); return { asistencias, horas_extras }; }
   async updatePriv(tid, patch) { await this._req(`trabajadores_priv?trabajador_id=eq.${tid}`, { method: 'PATCH', body: patch }); }
   async updateBanco(tid, patch) { await this._req(`trabajadores_banco?trabajador_id=eq.${tid}`, { method: 'PATCH', body: patch }); }
-  async subirArchivo(blob, ruta) {
+  async subirArchivo(blob, ruta, bucket = 'evidencias') {
     const tok = await this._token();
-    const r = await fetch(`${this.url}/storage/v1/object/evidencias/${ruta}`, { method: 'POST', headers: { apikey: this.key, Authorization: 'Bearer ' + tok, 'Content-Type': blob.type || 'application/octet-stream', 'x-upsert': 'true' }, body: blob });
+    const r = await fetch(`${this.url}/storage/v1/object/${bucket}/${ruta}`, { method: 'POST', headers: { apikey: this.key, Authorization: 'Bearer ' + tok, 'Content-Type': blob.type || 'application/octet-stream', 'x-upsert': 'true' }, body: blob });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || j.error || 'No se pudo subir'); }
     return ruta;
   }
-  async urlArchivo(ruta) {
+  async urlArchivo(ruta, bucket = 'evidencias') {
     const tok = await this._token();
-    const r = await fetch(`${this.url}/storage/v1/object/sign/evidencias/${ruta}`, { method: 'POST', headers: { apikey: this.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 3600 }) });
+    const r = await fetch(`${this.url}/storage/v1/object/sign/${bucket}/${ruta}`, { method: 'POST', headers: { apikey: this.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 3600 }) });
     const j = await r.json(); if (!r.ok) throw new Error(j.message || 'Sin acceso'); return `${this.url}/storage/v1${j.signedURL || j.signedUrl}`;
   }
 }
@@ -1158,7 +1161,7 @@ function detalleOC(V, id) {
       <td>${lr.fuera ? '<span class="tag bad">Fuera de explosión</span>' : x ? `<span class="tag bad">${lr.exC ? '+' + fCant(lr.difC) + ' ' + esc(i.unidad) : ''}${lr.exC && lr.exI ? ' · ' : ''}${lr.exI ? '+' + fMon(lr.difI) : ''}</span>` : '<span class="tag ok">OK</span>'}</td><td class="n">${fCant(recibido(i))}</td></tr>`; }).join('')}</table></div></div>`;
   const cots = (S.d.cotizaciones || []).filter(c => c.oc_id === o.id);
   if (cots.length) h += `<div class="card"><h2>${ic('cart')} Cotizaciones comparadas</h2><div class="tw"><table class="t"><tr><th>Proveedor</th><th class="n">Total</th><th class="n">Días de entrega</th><th>Condiciones</th><th></th></tr>${cots.map(c => { const t = items.reduce((a, i) => a + num(i.cantidad) * num((c.precios || {})[i.req_item_id] || 0), 0); return `<tr><td><b>${esc(c.proveedor)}</b></td><td class="n">${fMon(t)}</td><td class="n">${c.dias_entrega || '—'}</td><td class="xs">${esc(c.condiciones || '')}</td><td>${c.elegida ? '<span class="tag ok">Elegida</span>' : ''}</td></tr>`; }).join('')}</table></div></div>`;
-  h += `<div id="ocAd"></div>`;
+  h += `<div id="ocFac"></div><div id="ocAd"></div>`;
   const acc = [];
   if (o.estado === 'por_autorizar') {
     if (can.autorizarOC(o)) acc.push('<button class="btn bad" id="ocRe">Rechazar</button><button class="btn ok" id="ocAu">Autorizar OC</button>');
@@ -1174,6 +1177,7 @@ function detalleOC(V, id) {
   const movsOC = new Set(S.d.movimientos.filter(m => m.oc_id === o.id).map(m => m.id));
   pintarAdjuntos($('#ocAd'), a => a.oc_id === o.id || movsOC.has(a.mov_id)).then(() => { if ($('#ocAd') && $('#ocAd').innerHTML) $('#ocAd').classList.add('card'); });
   $('#ocPrn').onclick = () => imprimirOC(o);
+  bloqueFacturaOC($('#ocFac'), o);
   const cambiar = async (btn, patch, msg) => {
     await accion(btn, async () => {
       if (patch.estado === 'autorizada' && !can.autorizarOC({ ...o, excede: revisarOC(items, o.id).excede })) throw new Error('Esta OC se pasa del presupuesto: solo el director la puede autorizar');
@@ -1210,6 +1214,7 @@ const MOV = {
   prestamo_devuelto: { n: 'Regresamos lo prestado',      s: -1, c: 'warn', pref: 'PRD', pase: true },
   traspaso_sal:      { n: 'Traspaso a otra obra',        s: -1, c: 'warn', pref: 'TRS', pase: true },
   traspaso_ent:      { n: 'Traspaso recibido',           s: +1, c: 'ok',   pref: 'TRE' },
+  inicial:           { n: 'Inventario inicial',          s: +1, c: 'info', pref: 'INI' },
 };
 const EMPRESAS = ['I2M', 'INICA', 'YARYURA'];
 const movTag = m => `<span class="tag ${(MOV[m.tipo] || {}).c || ''}">${esc((MOV[m.tipo] || { n: m.tipo }).n)}</span>`;
@@ -1219,7 +1224,7 @@ const movItems = id => S.d.mov_items.filter(i => i.mov_id === id);
 VIEWS.almacen = (V, sub) => {
   const k = (sub || 'recibir').indexOf('/'); const tab = k < 0 ? (sub || 'recibir') : sub.slice(0, k), ref = k < 0 ? '' : sub.slice(k + 1);
   const porRecibir = (S.d.traspasos_in || []).filter(m => m.estado === 'en_transito').length;
-  const T = [['recibir', 'Recibir'], ['entregar', 'Entregar'], ['devoluciones', 'Devoluciones'], ['prestamos', 'Préstamos'], ['traspasos', 'Traspasos' + (porRecibir ? ` (${porRecibir})` : '')], ['pases', 'Pases de salida'], ['inventario', 'Inventario'], ['movimientos', 'Movimientos']];
+  const T = [['recibir', 'Recibir'], ['entregar', 'Entregar'], ['devoluciones', 'Devoluciones'], ['prestamos', 'Préstamos'], ['salidas', 'Salidas'], ['traspasos', 'Traspasos' + (porRecibir ? ` (${porRecibir})` : '')], ['pases', 'Pases de salida'], ['inventario', 'Inventario'], ['movimientos', 'Movimientos']];
   V.innerHTML = `<div class="tabs">${T.map(([k2, t]) => `<button onclick="location.hash='almacen/${k2}'" class="${k2 === tab ? 'on' : ''}">${t}</button>`).join('')}</div><div id="alV"></div>`;
   const W = $('#alV');
   if (tab === 'recibir') return ref ? formEntrada(W, ref) : listaRecibir(W);
@@ -1228,7 +1233,8 @@ VIEWS.almacen = (V, sub) => {
   if (tab === 'prestamos') return vistaPrestamos(W, ref);
   if (tab === 'traspasos') return vistaTraspasos(W, ref);
   if (tab === 'pases') return vistaPases(W);
-  if (tab === 'inventario') return vistaInventario(W);
+  if (tab === 'inventario') return ref === 'inicial' ? formMovimiento(W, 'inicial', { volver: 'inventario' }) : vistaInventario(W);
+  if (tab === 'salidas') return vistaSalidas(W, ref);
   return vistaMovimientos(W, ref);
 };
 
@@ -1371,15 +1377,17 @@ function formMovimiento(W, tipo, pre = {}) {
   const sale = M.s < 0;
   W.innerHTML = `<div class="card"><h2>${movTagH(tipo)} ${esc(M.n)}</h2>
     <div class="grid g3 st">
-      ${tipo.startsWith('prestamo') ? `<label class="f">Empresa<select class="i" id="fmE">${EMPRESAS.concat(['OTRA']).map(e => `<option ${pre.empresa === e ? 'selected' : ''}>${e}</option>`).join('')}</select></label>` : ''}
+      ${tipo.startsWith('prestamo') || tipo === 'salida' ? `<label class="f">Empresa<select class="i" id="fmE">${EMPRESAS.concat(['OTRA']).map(e => `<option ${pre.empresa === e ? 'selected' : ''}>${e}</option>`).join('')}</select></label>` : ''}
       ${tipo === 'dev_proveedor' ? `<label class="f">Orden de compra<select class="i" id="fmO"><option value="">—</option>${S.d.ordenes_compra.filter(o => ['recibida', 'recibida_parcial'].includes(o.estado)).map(o => `<option value="${o.id}" ${pre.oc_id === o.id ? 'selected' : ''}>${esc(o.folio)} · ${esc(o.proveedor || '')}</option>`).join('')}</select></label><label class="f">Proveedor<input class="i" id="fmPv" value="${esc(pre.proveedor || '')}" list="provL"></label><datalist id="provL">${(S.d.proveedores || []).map(p => `<option>${esc(p.nombre)}</option>`).join('')}</datalist>` : ''}
       ${tipo === 'dev_obra' ? `<label class="f">Requisa de donde regresa<select class="i" id="fmR"><option value="">—</option>${S.d.requisiciones.filter(r => ['en_oc', 'surtida', 'aprobada', 'pendiente'].includes(r.estado)).slice().reverse().map(r => `<option value="${r.id}" ${pre.req_id === r.id ? 'selected' : ''}>${esc(r.folio)} · ${esc(r.frente || '')}</option>`).join('')}</select></label>` : ''}
       ${tipo === 'traspaso_sal' ? `<label class="f">Obra / contrato destino<select class="i" id="fmD">${otrasObras.map(o => `<option value="${o.id}">${esc(o.contrato || o.clave)} · ${esc(o.nombre)}</option>`).join('')}</select></label>` : ''}
-      <label class="f">${sale ? 'Recibe / se lleva' : 'Entrega'}<input class="i" id="fmP" value="${esc(pre.persona || '')}"></label>
+      <label class="f">${tipo === 'inicial' ? 'Responsable del conteo' : sale ? 'Recibe / se lleva' : 'Entrega'}<input class="i" id="fmP" value="${esc(pre.persona || '')}"></label>
+      ${tipo === 'salida' ? `<label class="f">Frente / área / destino<input class="i" id="fmFr"></label>` : ''}
       <label class="f">Fecha<input class="i" type="date" id="fmF" value="${hoyISO()}"></label>
     </div>
     ${M.pase ? `<div class="sec-t">Pase de salida</div><div class="grid g3 st"><label class="f">Vehículo / placas<input class="i" id="fmV"></label><label class="f">Chofer<input class="i" id="fmC"></label><label class="f">Destino<input class="i" id="fmDe" value="${esc(pre.destino || '')}"></label></div>` : ''}
     <div class="sec-t">Materiales</div>
+    ${tipo === 'inicial' ? `<div class="alert info fx">${ic('box', 18)}<div>Captura lo que ya hay físicamente en el almacén al arrancar la obra. Puedes buscar material por material o subir un Excel con columnas <b>CLAVE / DESCRIPCIÓN / UNIDAD / CANTIDAD</b>. <a href="javascript:void 0" id="fmFmt">Descargar formato</a></div></div><div class="row" style="margin-bottom:8px"><label class="btn">${ic('up', 16)} Subir Excel del conteo<input type="file" id="fmXl" accept=".xlsx" hidden></label><span class="xs" id="fmXr"></span></div>` : ''}
     <div class="rel"><input class="i" id="fmB" placeholder="Busca el material…"></div>
     <div id="fmL" style="margin-top:10px"></div>
     <label class="f" style="margin-top:8px">Notas / motivo<input class="i" id="fmN"></label>
@@ -1393,6 +1401,9 @@ function formMovimiento(W, tipo, pre = {}) {
     $$('#fmL [data-k]').forEach(i => i.onchange = () => { L[+i.dataset.k].cantidad = i.value; setTimeout(pintar); });
     $$('#fmL [data-x]').forEach(b => b.onclick = () => { L.splice(+b.dataset.x, 1); setTimeout(pintar); });
   };
+  if ($('#fmFmt')) $('#fmFmt').onclick = formatoInventarioInicial;
+  if ($('#fmXl')) $('#fmXl').onchange = async () => { const f = $('#fmXl').files[0]; if (!f) return; try { const r = await importarInventarioInicial(f, L); pintar();
+    $('#fmXr').innerHTML = `${r.ok} renglones cargados${r.nuevos.length ? ` · <b style="color:var(--bad)">${r.nuevos.length} no están en el catálogo</b> (${esc(r.nuevos.slice(0, 4).map(x => x.descripcion).join(', '))}${r.nuevos.length > 4 ? '…' : ''}): agrégalos al catálogo y vuelve a subir` : ''}`; } catch (er) { toast(er.message, 4500); } $('#fmXl').value = ''; };
   buscadorInsumo($('#fmB'), i => { L.push({ insumo_id: i.id, descripcion: i.descripcion, unidad: i.unidad, cantidad: '' }); $('#fmB').value = ''; pintar(); });
   if ($('#fmO')) $('#fmO').onchange = () => { const o = byId('ordenes_compra', $('#fmO').value); if (!o) return; $('#fmPv').value = o.proveedor || ''; L.length = 0; ocItems(o.id).forEach(it => { const rec = S.d.mov_items.filter(m => m.oc_item_id === it.id).reduce((a, m) => a + ((byId('movimientos', m.mov_id) || {}).tipo === 'dev_proveedor' ? -num(m.cantidad) : num(m.cantidad)), 0); if (rec > EPS) L.push({ insumo_id: it.insumo_id, oc_item_id: it.id, descripcion: it.descripcion, unidad: it.unidad, cantidad: '', max: rec }); }); pintar(); };
   if ($('#fmR')) $('#fmR').onchange = () => { const r = byId('requisiciones', $('#fmR').value); if (!r) return; L.length = 0; reqItems(r.id).forEach(it => { const ent = entregadoReq(r.id, it.insumo_id, it.descripcion); if (ent > EPS && it.insumo_id) L.push({ insumo_id: it.insumo_id, descripcion: it.descripcion, unidad: it.unidad, cantidad: '', max: ent }); }); pintar(); };
@@ -1405,6 +1416,7 @@ function formMovimiento(W, tipo, pre = {}) {
     const evid = await EV.obtener();
     const row = { obra_id: S.obra.id, tipo, folio: sigFolio(M.pref, S.d.movimientos.filter(x => x.tipo === tipo)), fecha: $('#fmF').value || hoyISO(), persona: $('#fmP').value.trim().toUpperCase(), notas: $('#fmN').value.trim(), usuario: S.me.id, estado: tipo === 'traspaso_sal' ? 'en_transito' : 'cerrado' };
     if ($('#fmE')) row.empresa = $('#fmE').value;
+    if ($('#fmFr')) row.destino = $('#fmFr').value.trim().toUpperCase();
     if ($('#fmO')) { row.oc_id = $('#fmO').value || null; row.proveedor = $('#fmPv').value.trim().toUpperCase(); }
     if ($('#fmR')) row.req_id = $('#fmR').value || null;
     if ($('#fmD')) row.obra_destino_id = $('#fmD').value;
@@ -1517,7 +1529,7 @@ function vistaInventario(W) {
   const ids = new Set(Object.values(S.B).filter(b => b.ent > 0 || b.sal !== 0 || Math.abs(b.exist) > EPS).map(b => b.insumo_id)); (S.d.minimos || []).forEach(m => ids.add(m.insumo_id));
   const rows = [...ids].map(id => ({ b: bal(id), i: insumo(id) || {}, min: minimoDe(id) }));
   const editar = can.almacen() || can.crearOC();
-  W.innerHTML = `<div class="row" style="margin-bottom:10px"><input class="i" id="inQ" placeholder="Buscar…" style="max-width:320px"><label class="sm row" style="gap:6px"><input type="checkbox" id="inM"> Solo los que hay que pedir</label><span class="sp"></span>${editar ? `<button class="btn" id="inAdd">${ic('plus', 16)} Mínimo de otro insumo</button>` : ''}<button class="btn" id="inX">${ic('down', 16)} Excel</button></div><div id="inR"></div>`;
+  W.innerHTML = `<div class="row" style="margin-bottom:10px"><input class="i" id="inQ" placeholder="Buscar…" style="max-width:320px"><label class="sm row" style="gap:6px"><input type="checkbox" id="inM"> Solo los que hay que pedir</label><span class="sp"></span>${can.almacen() ? `<a class="btn" href="#almacen/inventario/inicial">${ic('box', 16)} Inventario inicial</a>` : ''}${editar ? `<button class="btn" id="inAdd">${ic('plus', 16)} Mínimo de otro insumo</button>` : ''}<button class="btn" id="inX">${ic('down', 16)} Excel</button></div><div id="inR"></div>`;
   const pintar = () => { const q = $('#inQ').value.trim().toUpperCase(), sm = $('#inM').checked; const f = rows.filter(x => (!q || (x.i.clave + ' ' + x.i.descripcion).toUpperCase().includes(q)) && (!sm || (x.min > 0 && x.b.exist < x.min - EPS)));
     $('#inR').innerHTML = f.length ? `<div class="tw"><table class="t"><tr><th>Clave</th><th>Insumo</th><th>Unidad</th><th class="n">Recibido</th><th class="n">Consumido</th><th class="n">Existencia</th><th class="n">Mínimo</th><th></th></tr>${f.map(x => { const pedir = x.min > 0 && x.b.exist < x.min - EPS; return `<tr class="${pedir ? 'xbad' : ''}"><td class="mono">${esc(x.i.clave)}</td><td class="d">${esc(x.i.descripcion)}</td><td>${esc(x.i.unidad)}</td><td class="n">${fCant(x.b.ent)}</td><td class="n">${fCant(x.b.sal)}</td><td class="n"><b>${fCant(x.b.exist)}</b></td><td class="n">${editar ? `<input class="i num" style="width:90px;padding:6px 8px" data-min="${x.i.id}" value="${x.min || ''}" placeholder="—">` : fCant(x.min)}</td><td>${pedir ? '<span class="tag bad">Hay que pedir</span>' : ''}</td></tr>`; }).join('')}</table></div>` : '<div class="card empty">Nada que mostrar.</div>';
     $$('[data-min]').forEach(inp => inp.onchange = () => guardarMinimo(inp.dataset.min, inp.value));
@@ -1756,7 +1768,7 @@ VIEWS.balance = (V, sub) => {
 };
 
 // ===== USUARIOS Y PERMISOS =====
-const PERM_TABLA = ['crear_requisa', 'ver_todas_requisas', 'autorizar_requisa', 'ver_oc', 'crear_oc', 'autorizar_oc', 'autorizar_oc_excedida', 'almacen', 'ver_explosion', 'ver_precios', 'ver_balance', 'ver_reportes', 'ver_personal', 'checar_asistencia', 'corregir_asistencia', 'capturar_he', 'autorizar_he', 'ver_nomina', 'cerrar_nomina', 'ver_sueldos', 'cerrar_semana', 'nomina_mex', 'ver_cuentas', 'importar_integra', 'admin_usuarios'];
+const PERM_TABLA = ['crear_requisa', 'ver_todas_requisas', 'autorizar_requisa', 'ver_oc', 'crear_oc', 'autorizar_oc', 'autorizar_oc_excedida', 'almacen', 'ver_explosion', 'ver_precios', 'ver_balance', 'ver_reportes', 'ver_personal', 'checar_asistencia', 'corregir_asistencia', 'capturar_he', 'autorizar_he', 'ver_nomina', 'cerrar_nomina', 'ver_sueldos', 'cerrar_semana', 'nomina_mex', 'ver_cuentas', 'ver_documentos', 'importar_integra', 'admin_usuarios'];
 VIEWS.usuarios = (V, sub) => {
   if (!can.admin()) { V.innerHTML = '<div class="alert bad">Sin permiso.</div>'; return; }
   const tab = sub === 'obras' ? 'obras' : 'personas';
@@ -1869,8 +1881,8 @@ function vistaObras(W) {
 // =====================================================================
 // RECURSOS HUMANOS: trabajadores (Integra), asistencia, horas extras, nómina
 // =====================================================================
-const CFG_RH_DEF = { diurno: { entrada: '08:00', salida: '18:00' }, nocturno: { entrada: '18:00', salida: '08:00' }, corte: 13, tolerancia: 15, redondeo: 0.5, incompleto: 0, excluir: ['MEX'], periodo: { tipo: 'quincena', base: '' }, factor_he: 2, horas_jornada: 8 };
-const cfgRH = () => { const c = (S.obra && S.obra.config_rh) || {}; return { ...CFG_RH_DEF, ...c, diurno: { ...CFG_RH_DEF.diurno, ...(c.diurno || {}) }, nocturno: { ...CFG_RH_DEF.nocturno, ...(c.nocturno || {}) }, periodo: { ...CFG_RH_DEF.periodo, ...(c.periodo || {}) } }; };
+const CFG_RH_DEF = { diurno: { entrada: '08:00', salida: '18:00' }, nocturno: { entrada: '18:00', salida: '08:00' }, corte: 13, tolerancia: 15, redondeo: 0.5, incompleto: 0, excluir: ['MEX'], periodo: { tipo: 'quincena', base: '' }, factor_he: 1, horas_jornada: 8, ubic: { modo: 'registrar', lat: null, lng: null, radio: 500, usb_libre: true } };
+const cfgRH = () => { const c = (S.obra && S.obra.config_rh) || {}; return { ...CFG_RH_DEF, ...c, diurno: { ...CFG_RH_DEF.diurno, ...(c.diurno || {}) }, nocturno: { ...CFG_RH_DEF.nocturno, ...(c.nocturno || {}) }, periodo: { ...CFG_RH_DEF.periodo, ...(c.periodo || {}) }, ubic: { ...CFG_RH_DEF.ubic, ...(c.ubic || {}) } }; };
 const trab = id => (S.d.trabajadores || []).find(t => t.id === id);
 const trabObra = () => (S.d.trabajadores || []).filter(t => t.obra_id === S.obra.id);
 const priv = id => (S.d.trab_priv || []).find(p => p.trabajador_id === id) || {};
@@ -1914,6 +1926,7 @@ let _beepCtx = null;
 function beep(ok) { try { _beepCtx = _beepCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = _beepCtx.createOscillator(), g = _beepCtx.createGain(); o.frequency.value = ok ? 880 : 220; g.gain.value = 0.08; o.connect(g); g.connect(_beepCtx.destination); o.start(); o.stop(_beepCtx.currentTime + (ok ? 0.12 : 0.35)); } catch (e) { } }
 async function marcar(no, origen) {
   const c = cfgRH(); const t = (S.d.trabajadores || []).find(x => normNo(x.no_empleado) === no);
+  const ub = revisarUbic(origen); if (!ub.ok) return { ok: false, t, msg: ub.msg };
   if (!t) return { ok: false, msg: `No. ${no} no está en la lista de trabajadores` };
   if (t.estatus === 'baja') return { ok: false, t, msg: `${t.nombre} está dado de BAJA en Integra` };
   if (t.obra_id !== S.obra.id) { const o = S.d.obras.find(x => x.id === t.obra_id); return { ok: false, t, msg: `${t.nombre} pertenece a ${o ? 'contrato ' + (o.contrato || o.clave) : 'ningún contrato'}` }; }
@@ -1931,21 +1944,113 @@ async function marcar(no, origen) {
   if (tipo === 'salida' && reg && reg.entrada && (ahora - new Date(reg.entrada)) < 20 * 60000) return { ok: false, t, msg: `${t.nombre} ya marcó entrada a las ${hhmm(reg.entrada)}` };
   const iso = ahora.toISOString();
   let row;
-  if (reg) row = await DB.update('asistencias', reg.id, tipo === 'entrada' ? { entrada: iso } : { salida: iso });
-  else [row] = await DB.insert('asistencias', [{ obra_id: S.obra.id, trabajador_id: t.id, fecha, [tipo]: iso, origen, registrado_por: S.me.id }]);
+  const ubk = tipo === 'entrada' ? 'ubic_entrada' : 'ubic_salida';
+  if (reg) row = await DB.update('asistencias', reg.id, { [tipo]: iso, [ubk]: ub.txt || null });
+  else [row] = await DB.insert('asistencias', [{ obra_id: S.obra.id, trabajador_id: t.id, fecha, [tipo]: iso, [ubk]: ub.txt || null, origen, registrado_por: S.me.id }]);
   const L = S.d.asistencias || (S.d.asistencias = []); const k = L.findIndex(x => x.id === row.id); if (k >= 0) L[k] = row; else L.push(row);
-  return { ok: true, t, tipo, hora: hhmm(iso), fecha };
+  const tarde = tipo === 'entrada' ? retardoDe(t, fecha) : 0;
+  return { ok: true, t, tipo, hora: hhmm(iso), fecha, tarde };
 }
+// Lee el QR de una foto (sirve en iPhone y Android). Usa el lector del navegador si existe; si no, jsQR.
+let _jsqr = null;
+function cargarJsQR() { if (window.jsQR) return Promise.resolve(window.jsQR); if (_jsqr) return _jsqr;
+  _jsqr = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; sc.onload = () => window.jsQR ? res(window.jsQR) : rej(new Error('No cargó el lector')); sc.onerror = () => { _jsqr = null; rej(new Error('Sin internet para cargar el lector de QR')); }; document.head.appendChild(sc); }); return _jsqr; }
+async function leerQRdeFoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo leer la foto')); i.src = url; });
+    if ('BarcodeDetector' in window) { try { const c = await new BarcodeDetector({ formats: ['qr_code'] }).detect(img); if (c[0]) return c[0].rawValue; } catch (e) { } }
+    const jsQR = await cargarJsQR();
+    for (const max of [1000, 1600, 700]) { const r = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * r); cv.height = Math.round(img.height * r);
+      const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, cv.width, cv.height); const d = cx.getImageData(0, 0, cv.width, cv.height);
+      const q = jsQR(d.data, d.width, d.height, { inversionAttempts: 'attemptBoth' }); if (q && q.data) return q.data; }
+    return '';
+  } finally { URL.revokeObjectURL(url); }
+}
+// ----- Retardos: hora de entrada contra su horario -----
+function horaProg(t, fecha) { const c = cfgRH(), h = c[t.horario] || c.diurno; return new Date(fecha + 'T' + h.entrada + ':00'); }
+function retardoDe(t, fecha) { // minutos tarde (0 si llegó a tiempo o dentro de la tolerancia)
+  const a = asisDe(t.id, fecha); if (!a || !a.entrada) return 0;
+  const min = Math.round((new Date(a.entrada) - horaProg(t, fecha)) / 60000); return min > cfgRH().tolerancia ? min : 0; }
+function descuentoRetardo(min) { if (!(min > 0)) return 0; const red = cfgRH().redondeo || 0.5; return Math.max(red, Math.round(min / 60 / red) * red); }
+const txtRet = min => min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? (min % 60) + ' min' : ''}`.trim() : `${min} min`;
+// HE de gente que llegó tarde y que todavía no tienen el descuento aplicado
+function heConRetardo(desde, hasta, soloPend = true) {
+  return (S.d.horas_extras || []).filter(h => h.obra_id === S.obra.id && h.fecha >= desde && h.fecha <= hasta && h.estado !== 'rechazada' && !h.sin_asistencia && num(h.horas) > 0)
+    .map(h => { const t = trab(h.trabajador_id); if (!t) return null; const min = retardoDe(t, h.fecha); if (!min) return null; const a = asisDe(t.id, h.fecha);
+      const desc = descuentoRetardo(min), aplicado = h.horas_capturadas != null && num(h.horas_capturadas) > num(h.horas);
+      return { h, t, min, desc, aplicado, prog: hhmm(horaProg(t, h.fecha).toISOString()), entro: hhmm(a.entrada), salio: a.salida ? hhmm(a.salida) : '—', sug: Math.max(0, num(h.horas) - desc) }; })
+    .filter(x => x && (!soloPend || !x.aplicado)).sort((a, b) => a.h.fecha < b.h.fecha ? -1 : 1);
+}
+async function aplicarDescuentos(L) {
+  for (const x of L) { const nuevo = Math.max(0, num(x.h.horas) - x.desc); const r = await DB.update('horas_extras', x.h.id, { horas: nuevo, horas_capturadas: num(x.h.horas_capturadas ?? x.h.horas), retardo_min: x.min }); Object.assign(x.h, r || { horas: nuevo }); }
+  await log('horas_extras', null, 'descuento', `Descuento por llegada tarde aplicado a ${L.length} registros por ${S.me.nombre}`);
+}
+function vistaRetardosHE(W) {
+  const P = periodos(8); let p = S._rtP || 0;
+  W.innerHTML = `<div class="row" style="margin-bottom:10px"><select class="i" id="rtP" style="max-width:260px">${P.map((x, k) => `<option value="${k}" ${k === p ? 'selected' : ''}>${fFecha(x.inicio)} – ${fFecha(x.fin)}</option>`).join('')}</select><select class="i" id="rtV" style="max-width:260px"><option value="he">Con horas extras sin descontar</option><option value="todo">Todas las llegadas tarde</option></select><span class="sp"></span>${perm('autorizar_he') ? '<button class="btn p" id="rtAll">Descontar a todos</button>' : ''}</div>
+    <div class="xs" style="margin-bottom:8px">Llegada tarde = entró después de su horario (${esc(cfgRH().diurno.entrada)} diurno · ${esc(cfgRH().nocturno.entrada)} nocturno) más ${cfgRH().tolerancia} min de tolerancia. El descuento se redondea a ${cfgRH().redondeo} h (ej. 60 min tarde = 1 h menos de horas extras).</div><div id="rtR"></div>`;
+  const pintar = async () => { p = S._rtP = +$('#rtP').value; const per = P[p]; await asegurarRango(per.inicio);
+    if ($('#rtV').value === 'todo') {
+      const L = []; rangoDias(per.inicio, per.fin).forEach(d => trabObra().forEach(t => { const m = retardoDe(t, d); if (m) { const a = asisDe(t.id, d); const he = (S.d.horas_extras || []).filter(h => h.trabajador_id === t.id && h.fecha === d && h.estado !== 'rechazada').reduce((s, h) => s + num(h.horas), 0); L.push({ d, t, m, prog: hhmm(horaProg(t, d).toISOString()), entro: hhmm(a.entrada), salio: a.salida ? hhmm(a.salida) : '—', he }); } }));
+      $('#rtR').innerHTML = L.length ? `<div class="sm" style="margin-bottom:6px">${L.length} llegadas tarde</div><div class="tw"><table class="t"><tr><th>Fecha</th><th>No.</th><th>Trabajador</th><th class="c">Su entrada</th><th class="c">Ponchó entrada</th><th class="n">Tarde</th><th class="c">Ponchó salida</th><th class="n">HE ese día</th></tr>${L.map(x => `<tr><td>${fFecha(x.d)}</td><td class="mono">${esc(x.t.no_empleado)}</td><td><b>${esc(x.t.nombre)}</b><div class="xs">${esc(x.t.ajustero || '')}</div></td><td class="c">${x.prog}</td><td class="c"><b style="color:var(--bad)">${x.entro}</b></td><td class="n">${txtRet(x.m)}</td><td class="c">${x.salio}</td><td class="n">${x.he || ''}</td></tr>`).join('')}</table></div>` : '<div class="empty">Nadie llegó tarde en este periodo.</div>';
+      return; }
+    const L = heConRetardo(per.inicio, per.fin, false);
+    $('#rtR').innerHTML = L.length ? `<div class="tw"><table class="t"><tr><th>Fecha</th><th>No.</th><th>Trabajador</th><th class="c">Su entrada</th><th class="c">Ponchó entrada</th><th class="n">Tarde</th><th class="c">Ponchó salida</th><th class="n">HE capturadas</th><th class="n">Descontar</th><th class="n">HE quedan</th><th></th></tr>${L.map(x => `<tr class="${x.aplicado ? '' : 'xwarn'}"><td>${fFecha(x.h.fecha)}</td><td class="mono">${esc(x.t.no_empleado)}</td><td><b>${esc(x.t.nombre)}</b><div class="xs">${esc(x.t.ajustero || '')} · ${x.h.estado}</div></td><td class="c">${x.prog}</td><td class="c"><b style="color:var(--bad)">${x.entro}</b></td><td class="n">${txtRet(x.min)}</td><td class="c">${x.salio}</td><td class="n">${x.aplicado ? `<s>${fCant(x.h.horas_capturadas)}</s>` : fCant(x.h.horas)}</td><td class="n">${x.aplicado ? '' : '−' + fCant(x.desc)}</td><td class="n"><b>${x.aplicado ? fCant(x.h.horas) : fCant(x.sug)}</b></td><td>${x.aplicado ? '<span class="tag ok">Descontado</span>' : perm('autorizar_he') ? `<button class="btn sm" data-ap="${x.h.id}">Descontar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<div class="empty">No hay horas extras de gente que llegó tarde en este periodo.</div>';
+    $$('[data-ap]', W).forEach(b => b.onclick = async () => { const x = L.find(y => y.h.id === b.dataset.ap); if (bloqueoRH(x.h.fecha)) return toast(bloqueoRH(x.h.fecha), 4500); try { await aplicarDescuentos([x]); toast('Descontado'); pintar(); } catch (er) { toast('No se pudo: ' + er.message, 4500); } });
+  };
+  $('#rtP').onchange = pintar; $('#rtV').onchange = pintar; pintar();
+  if ($('#rtAll')) $('#rtAll').onclick = async e => { const per = P[p]; const L = heConRetardo(per.inicio, per.fin).filter(x => !bloqueoRH(x.h.fecha)); if (!L.length) return toast('No hay pendientes');
+    if (await confirmar('Descontar por llegada tarde', `${L.length} registros: se restan ${fCant(L.reduce((s, x) => s + Math.min(x.desc, num(x.h.horas)), 0))} horas extras en total.`, { ok: 'Descontar' }) === null) return;
+    await accion(e.target, () => aplicarDescuentos(L)); toast('Descuentos aplicados'); pintar(); };
+}
+// Elegir: descontar o no, al capturar horas de gente que llegó tarde
+function preguntarRetardos(L) { // L: [{t, min, desc, horas}]
+  return new Promise(res => modal(`<h3 class="mh">⏰ Llegaron tarde ese día</h3><div class="sm" style="margin-bottom:8px">Su entrada era antes. Lo normal es descontarles ese tiempo de las horas extras.</div><div class="tw" style="max-height:320px"><table class="t"><tr><th>Trabajador</th><th class="c">Entró</th><th class="n">Tarde</th><th class="n">Capturaste</th><th class="n">Quedan</th></tr>${L.map(x => `<tr><td><b>${esc(x.t.nombre)}</b></td><td class="c" style="color:var(--bad)"><b>${x.entro}</b> <span class="xs">(${x.prog})</span></td><td class="n">${txtRet(x.min)}</td><td class="n">${fCant(x.horas)}</td><td class="n"><b>${fCant(Math.max(0, x.horas - x.desc))}</b></td></tr>`).join('')}</table></div>
+    <div class="row" style="margin-top:14px"><button class="btn" id="prX">Cancelar</button><span class="sp"></span><button class="btn" id="prN">Guardar sin descontar</button><button class="btn p" id="prS">Descontar y guardar</button></div>`, (box, close) => {
+      $('#prX', box).onclick = () => { close(); res(null); }; $('#prN', box).onclick = () => { close(); res(false); }; $('#prS', box).onclick = () => { close(); res(true); }; }));
+}
+// ----- Ubicación de la obra al marcar -----
+let POS = null, _posW = null;
+function seguirUbicacion(cb) {
+  if (!navigator.geolocation) { POS = { err: 'Este dispositivo no tiene GPS' }; cb && cb(); return; }
+  if (_posW != null) { cb && cb(); return; }
+  _posW = navigator.geolocation.watchPosition(p => { POS = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() }; cb && cb(); },
+    e => { POS = { err: e.code === 1 ? 'Permiso de ubicación negado: actívalo para este sitio' : 'No se pudo leer la ubicación' }; cb && cb(); }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+}
+function pararUbicacion() { if (_posW != null) { navigator.geolocation.clearWatch(_posW); _posW = null; } }
+function distM(a, b) { const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLn = (b.lng - a.lng) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLn / 2) ** 2; return Math.round(2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x))); }
+function revisarUbic(origen) { // { ok, msg, txt }
+  const u = cfgRH().ubic || {}; const modo = u.modo || 'registrar';
+  if (modo === 'no') return { ok: true, txt: '' };
+  if (origen === 'usb' && u.usb_libre !== false) return { ok: true, txt: 'kiosco / lector USB' };
+  const fresco = POS && POS.lat != null && Date.now() - POS.t < 120000;
+  if (!fresco) return modo === 'exigir' ? { ok: false, msg: (POS && POS.err) || 'Esperando la ubicación del celular… activa el GPS y vuelve a escanear' } : { ok: true, txt: 'sin ubicación' };
+  if (u.lat == null || u.lng == null) return modo === 'exigir' ? { ok: false, msg: 'Falta guardar la ubicación de la obra (Nómina → Reglas)' } : { ok: true, txt: `${POS.lat.toFixed(5)},${POS.lng.toFixed(5)}` };
+  const d = distM(u, POS), radio = num(u.radio) || 500;
+  if (d > radio && modo === 'exigir') return { ok: false, msg: `Estás a ${d} m de la obra (máximo ${radio} m): no se puede marcar fuera de la obra` };
+  return { ok: true, txt: `a ${d} m de la obra${d > radio ? ' (FUERA)' : ''}` };
+}
+
 function vistaEscaner(W) {
   if (!perm('checar_asistencia')) { W.innerHTML = '<div class="alert bad">Tu puesto no checa asistencia.</div>'; return; }
   const hayCam = 'BarcodeDetector' in window && navigator.mediaDevices;
   W.innerHTML = `<div class="grid g2 st">
     <div class="card"><h2>${ic('camera')} Escanear gafete</h2>
-      <div class="scan-v"><video id="scV" playsinline muted></video><div class="scan-f"></div><div class="scan-off" id="scOff">${hayCam ? `<button class="btn p" id="scCam">${ic('camera', 18)} Abrir cámara</button>` : 'Este navegador no lee QR con la cámara. Usa el lector USB o escribe el número.'}</div></div>
+      <div id="scUb" class="alert fx" style="margin-bottom:10px">${ic('pin', 18)}<div>Revisando ubicación…</div></div>
+      <label class="btn p" style="width:100%;justify-content:center;padding:16px;font-size:16px;margin-bottom:10px">${ic('camera', 22)} Tomar foto del QR<input type="file" accept="image/*" capture="environment" hidden id="scFoto"></label>
+      <div class="scan-v"><video id="scV" playsinline muted></video><div class="scan-f"></div><div class="scan-off" id="scOff">${hayCam ? `<button class="btn" id="scCam">${ic('camera', 18)} O usar la cámara en vivo</button>` : 'Usa “Tomar foto del QR”, el lector USB o escribe el número.'}</div></div>
       <div class="sec-t">Lector USB o número a mano</div>
       <form id="scF" class="row" style="flex-wrap:nowrap"><input class="i scan-i" id="scI" inputmode="numeric" autocomplete="off" placeholder="Escanea o escribe el No."><button class="btn p">Marcar</button></form>
       <div class="xs" style="margin-top:6px">El lector USB escribe el número y da Enter solo. La app decide si es entrada o salida según el horario (diurno ${esc(cfgRH().diurno.entrada)}–${esc(cfgRH().diurno.salida)}, nocturno ${esc(cfgRH().nocturno.entrada)}–${esc(cfgRH().nocturno.salida)}).</div></div>
     <div><div id="scR" class="scan-r"><div class="xs">Esperando gafete…</div></div><div class="card"><h2>Últimas marcas</h2><div id="scU" class="list"></div></div></div></div>`;
+  const ub = cfgRH().ubic || {};
+  const pintarUb = () => { const el = $('#scUb'); if (!el) { pararUbicacion(); return; } const m = ub.modo || 'registrar';
+    if (m === 'no') { el.style.display = 'none'; return; }
+    const r = revisarUbic('qr'); const fresco = POS && POS.lat != null;
+    el.className = 'alert fx ' + (!r.ok ? 'bad' : fresco && ub.lat != null ? 'ok' : 'warn');
+    el.innerHTML = `${ic('pin', 18)}<div>${!r.ok ? esc(r.msg) : fresco ? (ub.lat != null ? 'En obra: ' + esc(r.txt) : 'Ubicación leída (la obra aún no tiene ubicación guardada)') : 'Buscando ubicación…'}${m === 'exigir' ? ' · <b>Solo se puede marcar en la obra</b>' : ''}</div>`; };
+  if ((ub.modo || 'registrar') !== 'no') seguirUbicacion(pintarUb); pintarUb();
   const ult = [];
   const pintarUlt = () => { $('#scU').innerHTML = ult.length ? ult.map(u => `<div class="it" style="cursor:default"><span class="ib ${u.ok ? (u.tipo === 'entrada' ? 'info' : 'warn') : 'bad'}">${ic(u.ok ? 'check' : 'alert', 18)}</span><div class="grow"><div class="t1">${esc(u.t ? u.t.nombre : 'No. ' + u.no)}</div><div class="xs">${u.ok ? `${u.tipo.toUpperCase()} ${u.hora}` : esc(u.msg)}</div></div></div>`).join('') : '<div class="empty">Sin marcas en esta sesión.</div>'; };
   pintarUlt();
@@ -1955,10 +2060,14 @@ function vistaEscaner(W) {
     let r; try { r = await marcar(no, origen); } catch (e) { r = { ok: false, msg: e.message }; }
     r.no = no; beep(r.ok); ult.unshift(r); ult.splice(12); pintarUlt();
     $('#scR').className = 'scan-r ' + (r.ok ? (r.tipo === 'entrada' ? 'in' : 'out') : 'err');
-    $('#scR').innerHTML = r.ok ? `<div class="sr-t">${r.tipo === 'entrada' ? 'ENTRADA' : 'SALIDA'}</div><div class="sr-n">${esc(r.t.nombre)}</div><div class="sr-d">No. ${esc(r.t.no_empleado)} · ${esc(r.t.puesto || '')} ${esc(r.t.categoria || '')} · ${esc(r.t.ajustero || '')}</div><div class="sr-h">${r.hora}</div>` : `<div class="sr-t">NO SE MARCÓ</div><div class="sr-n">${esc(r.msg)}</div>`;
+    $('#scR').innerHTML = r.ok ? `<div class="sr-t">${r.tipo === 'entrada' ? 'ENTRADA' : 'SALIDA'}</div><div class="sr-n">${esc(r.t.nombre)}</div><div class="sr-d">No. ${esc(r.t.no_empleado)} · ${esc(r.t.puesto || '')} ${esc(r.t.categoria || '')} · ${esc(r.t.ajustero || '')}</div><div class="sr-h">${r.hora}</div>${r.tarde ? `<div class="sr-d" style="color:var(--bad);font-weight:800">⏰ Llegó ${txtRet(r.tarde)} tarde</div>` : ''}` : `<div class="sr-t">NO SE MARCÓ</div><div class="sr-n">${esc(r.msg)}</div>`;
     ocupado = false;
   };
   $('#scF').onsubmit = e => { e.preventDefault(); const v = $('#scI').value; $('#scI').value = ''; procesar(v, 'usb'); };
+  $('#scFoto').onchange = async () => { const f = $('#scFoto').files[0]; $('#scFoto').value = ''; if (!f) return;
+    $('#scR').className = 'scan-r'; $('#scR').innerHTML = '<div class="xs">Leyendo el QR…</div>';
+    try { const txt = await leerQRdeFoto(f); if (!txt) { beep(false); $('#scR').className = 'scan-r err'; $('#scR').innerHTML = '<div class="sr-t">NO SE LEYÓ</div><div class="sr-d">Toma la foto más cerca, derecha y con buena luz.</div>'; return; }
+      ultimo = ''; await procesar(txt, 'qr'); } catch (e) { $('#scR').className = 'scan-r err'; $('#scR').innerHTML = `<div class="sr-t">ERROR</div><div class="sr-d">${esc(e.message)}</div>`; } };
   setTimeout(() => $('#scI') && $('#scI').focus(), 50);
   if ($('#scCam')) $('#scCam').onclick = async () => {
     try {
@@ -1991,13 +2100,13 @@ function vistaSemana(W) {
   const lunes = d => { const x = new Date(d + 'T12:00:00'); const k = (x.getDay() + 6) % 7; x.setDate(x.getDate() - k); return isoLocal(x); };
   let ini = S._semIni || lunes(hoyISO());
   W.innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn sm" id="smA">‹</button><b id="smT"></b><button class="btn sm" id="smS">›</button><input class="i" id="smQ" placeholder="Buscar trabajador…" style="max-width:240px"><select class="i" id="smE" style="max-width:180px"><option value="">Todas las empresas</option>${[...new Set(trabObra().map(t => t.empresa).filter(Boolean))].map(e => `<option>${esc(e)}</option>`).join('')}</select><span class="sp"></span><button class="btn" id="smX">${ic('down', 16)} Excel</button></div>
-    <div class="xs" style="margin-bottom:8px">Verde: entrada y salida · Amarillo: solo una marca (incompleto) · Toca una celda para ${perm('corregir_asistencia') ? 'corregir' : 'ver'}.</div><div id="smR"></div>`;
+    <div class="xs" style="margin-bottom:8px">Verde: entrada y salida · Amarillo: solo una marca (incompleto) · <b style="color:var(--bad)">⏰ Rojo: llegó tarde</b> · Toca una celda para ${perm('corregir_asistencia') ? 'corregir' : 'ver'}.</div><div id="smR"></div>`;
   const pintar = async () => {
     await asegurarRango(ini);
     const dias = rangoDias(ini, sumDias(ini, 6)); $('#smT').textContent = `${fFecha(dias[0])} – ${fFecha(dias[6])}`;
     const q = $('#smQ').value.trim().toUpperCase(), e = $('#smE').value;
     const T = trabObra().filter(t => (t.estatus !== 'baja' || dias.some(d => asisDe(t.id, d))) && (!e || t.empresa === e) && (!q || (t.no_empleado + ' ' + t.nombre).toUpperCase().includes(q))).sort((a, b) => num(a.no_empleado) - num(b.no_empleado));
-    $('#smR').innerHTML = `<div class="tw"><table class="t sem"><tr><th>No.</th><th>Trabajador</th>${dias.map(d => `<th class="c">${diaSem(d)}<br>${d.slice(8)}/${d.slice(5, 7)}</th>`).join('')}<th class="n">Días</th></tr>${T.map(t => { let n = 0; return `<tr><td class="mono">${esc(t.no_empleado)}</td><td class="nm"><b>${esc(t.nombre)}</b><div class="xs">${esc(t.empresa || '')} · ${t.horario}</div></td>${dias.map(d => { const a = asisDe(t.id, d); const comp = a && a.entrada && a.salida; if (comp) n++; else if (a && (a.entrada || a.salida) && d < hoyISO()) n += cfgRH().incompleto; return `<td class="c"><button class="ac ${comp ? 'ok' : a && (a.entrada || a.salida) ? 'inc' : ''}" data-t="${t.id}" data-d="${d}">${a ? `${a.entrada ? hhmm(a.entrada) : '—'}<br>${a.salida ? hhmm(a.salida) : '—'}` : ''}</button></td>`; }).join('')}<td class="n"><b>${n}</b></td></tr>`; }).join('')}</table></div>`;
+    $('#smR').innerHTML = `<div class="tw"><table class="t sem"><tr><th>No.</th><th>Trabajador</th>${dias.map(d => `<th class="c">${diaSem(d)}<br>${d.slice(8)}/${d.slice(5, 7)}</th>`).join('')}<th class="n">Días</th></tr>${T.map(t => { let n = 0; return `<tr><td class="mono">${esc(t.no_empleado)}</td><td class="nm"><b>${esc(t.nombre)}</b><div class="xs">${esc(t.empresa || '')} · ${t.horario}</div></td>${dias.map(d => { const a = asisDe(t.id, d); const comp = a && a.entrada && a.salida; if (comp) n++; else if (a && (a.entrada || a.salida) && d < hoyISO()) n += cfgRH().incompleto; return `<td class="c"><button class="ac ${comp ? 'ok' : a && (a.entrada || a.salida) ? 'inc' : ''} ${retardoDe(t, d) ? 'tarde' : ''}" title="${retardoDe(t, d) ? 'Llegó ' + txtRet(retardoDe(t, d)) + ' tarde' : ''}" data-t="${t.id}" data-d="${d}">${a ? `${a.entrada ? (retardoDe(t, d) ? '<b>⏰' + hhmm(a.entrada) + '</b>' : hhmm(a.entrada)) : '—'}<br>${a.salida ? hhmm(a.salida) : '—'}` : ''}</button></td>`; }).join('')}<td class="n"><b>${n}</b></td></tr>`; }).join('')}</table></div>`;
     $$('#smR .ac').forEach(b => b.onclick = () => editarAsistencia(b.dataset.t, b.dataset.d, pintar));
   };
   $('#smA').onclick = () => { ini = S._semIni = sumDias(ini, -7); pintar(); }; $('#smS').onclick = () => { ini = S._semIni = sumDias(ini, 7); pintar(); };
@@ -2086,9 +2195,10 @@ async function fichaTrabajador(id) {
       <label class="f">Contrato<select class="i" id="ftO" ${ed ? '' : 'disabled'}><option value="">Sin asignar</option>${S.d.obras.map(x => `<option value="${x.id}" ${x.id === t.obra_id ? 'selected' : ''}>${esc(x.contrato || x.clave)} · ${esc(x.nombre)}</option>`).join('')}</select></label>
       <label class="f">Horario<select class="i" id="ftH" ${ed ? '' : 'disabled'}><option value="diurno" ${t.horario === 'diurno' ? 'selected' : ''}>Diurno</option><option value="nocturno" ${t.horario === 'nocturno' ? 'selected' : ''}>Nocturno</option></select></label>
       <label class="f">Supervisor<select class="i" id="ftS" ${ed ? '' : 'disabled'}><option value="">—</option>${supervisoresObra().map(x => `<option value="${x.id}" ${x.id === t.supervisor_id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label></div>
+    <div id="ftDocs"></div>
     <div class="sec-t">Últimos 14 días</div><div class="d14">${dias.map(d => { const a = asisDe(id, d); const h = he.filter(x => x.fecha === d).reduce((s, x) => s + num(x.horas), 0); return `<div class="dd ${a && a.entrada && a.salida ? 'ok' : a ? 'inc' : ''}" title="${fFecha(d)}"><small>${diaSem(d)} ${d.slice(8)}</small><b>${a && a.entrada && a.salida ? '✓' : a ? '½' : '·'}</b>${h ? `<i>+${h}h</i>` : ''}</div>`; }).join('')}</div>
     <div class="row" style="margin-top:16px"><span class="sp"></span><button class="btn" id="ftX">Cerrar</button>${ed ? '<button class="btn p" id="ftOk">Guardar</button>' : ''}</div>`, (box, close) => {
-    $('#ftX', box).onclick = close;
+    $('#ftX', box).onclick = close; bloqueDocsTrabajador($('#ftDocs', box), t);
     if ($('#ftOk', box)) $('#ftOk', box).onclick = async e => { const pch = { obra_id: $('#ftO', box).value || null, horario: $('#ftH', box).value, supervisor_id: $('#ftS', box).value || null }; await accion(e.target, () => DB.update('trabajadores', id, pch)); close(); toast('Guardado'); ir(S.ruta + (S.sub ? '/' + S.sub : '')); };
   });
 }
@@ -2234,16 +2344,16 @@ function vistaHistInt(W) {
 
 // ----- Horas extras -----
 VIEWS.horas = (V, sub) => {
-  const T = [['lista', 'Horas extras']].concat(perm('capturar_he') ? [['capturar', 'Capturar']] : []);
+  const T = [['lista', 'Horas extras']].concat(perm('capturar_he') ? [['capturar', 'Capturar']] : []).concat([['retardos', 'Llegadas tarde']]);
   const tab = T.some(t => t[0] === sub) ? sub : (perm('capturar_he') && !perm('autorizar_he') ? 'capturar' : 'lista');
   V.innerHTML = `<div class="tabs">${T.map(([k, t]) => `<button onclick="location.hash='horas/${k}'" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div><div id="heV"></div>`;
-  (tab === 'capturar' ? capturarHE : listaHE)($('#heV'));
+  ({ capturar: capturarHE, lista: listaHE, retardos: vistaRetardosHE })[tab]($('#heV'));
 };
 function sugerenciaHE(t, fecha) {
   const c = cfgRH(), a = asisDe(t.id, fecha); if (!a || !a.entrada || !a.salida) return 0;
   const h = c[t.horario] || c.diurno; const fin = new Date((t.horario === 'nocturno' ? sumDias(fecha, 1) : fecha) + 'T' + h.salida + ':00');
   const min = (new Date(a.salida) - fin) / 60000 - c.tolerancia; if (min <= 0) return 0;
-  return Math.floor(min / 60 / c.redondeo) * c.redondeo;
+  return Math.max(0, Math.floor(min / 60 / c.redondeo) * c.redondeo - descuentoRetardo(retardoDe(t, fecha)));
 }
 function capturarHE(W) {
   let fecha = S._heF || sumDias(hoyISO(), 0);
@@ -2254,16 +2364,19 @@ function capturarHE(W) {
     <div class="row" style="margin-top:12px"><label class="f" style="flex:1">Motivo (para todos)<input class="i" id="hcM" placeholder="Colado de losa, entrega urgente…"></label><button class="btn p" id="hcOk" style="align-self:flex-end">Guardar horas extras</button></div></div>`;
   const pintar = async () => { fecha = S._heF = $('#hcF').value || hoyISO(); await asegurarRango(sumDias(fecha, -1)); const q = $('#hcQ').value.trim().toUpperCase(), aj = $('#hcA').value;
     const T = mios().filter(t => (!aj || t.ajustero === aj) && (!q || (t.no_empleado + ' ' + t.nombre).toUpperCase().includes(q))).sort((a, b) => num(a.no_empleado) - num(b.no_empleado));
-    $('#hcL').innerHTML = `<div class="tw" style="margin-top:10px;max-height:520px"><table class="t"><tr><th>No.</th><th>Trabajador</th><th>Asistencia</th><th class="n">Ya capturadas</th><th class="n">Horas</th></tr>${T.map(t => { const a = asisDe(t.id, fecha); const ya = (S.d.horas_extras || []).filter(h => h.trabajador_id === t.id && h.fecha === fecha).reduce((s, h) => s + num(h.horas), 0); const comp = a && a.entrada && a.salida; return `<tr class="${L[t.id] && !comp ? 'xbad' : ''}"><td class="mono">${esc(t.no_empleado)}</td><td><b>${esc(t.nombre)}</b><div class="xs">${esc(t.empresa || '')} · ${t.horario}</div></td><td>${comp ? `<span class="tag ok">${hhmm(a.entrada)}–${hhmm(a.salida)}</span>` : a ? `<span class="tag warn">Incompleta</span>` : '<span class="tag bad">Sin asistencia</span>'}</td><td class="n">${ya ? ya + ' h' : ''}</td><td class="n"><input class="i num" style="width:80px;padding:7px 9px" inputmode="decimal" data-t="${t.id}" value="${L[t.id] || ''}" placeholder="0"></td></tr>`; }).join('')}</table></div>`;
+    $('#hcL').innerHTML = `<div class="tw" style="margin-top:10px;max-height:520px"><table class="t"><tr><th>No.</th><th>Trabajador</th><th>Asistencia</th><th class="c">Entró</th><th class="n">Ya capturadas</th><th class="n">Horas</th></tr>${T.map(t => { const a = asisDe(t.id, fecha); const ya = (S.d.horas_extras || []).filter(h => h.trabajador_id === t.id && h.fecha === fecha).reduce((s, h) => s + num(h.horas), 0); const comp = a && a.entrada && a.salida; return `<tr class="${L[t.id] && !comp ? 'xbad' : ''}"><td class="mono">${esc(t.no_empleado)}</td><td><b>${esc(t.nombre)}</b><div class="xs">${esc(t.empresa || '')} · ${t.horario}</div></td><td>${comp ? `<span class="tag ok">${hhmm(a.entrada)}–${hhmm(a.salida)}</span>` : a ? `<span class="tag warn">Incompleta</span>` : '<span class="tag bad">Sin asistencia</span>'}</td><td class="c">${retardoDe(t, fecha) ? `<b style="color:var(--bad)">⏰ ${hhmm(a.entrada)}</b><div class="xs" style="color:var(--bad)">${txtRet(retardoDe(t, fecha))} tarde · −${fCant(descuentoRetardo(retardoDe(t, fecha)))} h</div>` : ''}</td><td class="n">${ya ? ya + ' h' : ''}</td><td class="n"><input class="i num" style="width:80px;padding:7px 9px" inputmode="decimal" data-t="${t.id}" value="${L[t.id] || ''}" placeholder="0"></td></tr>`; }).join('')}</table></div>`;
     $$('#hcL [data-t]').forEach(i => i.onchange = () => { const n = num(i.value); if (n > 0) L[i.dataset.t] = n; else delete L[i.dataset.t]; setTimeout(pintar); });
   };
   $('#hcF').onchange = () => { Object.keys(L).forEach(k => delete L[k]); pintar(); }; $('#hcQ').oninput = pintar; $('#hcA').onchange = pintar; pintar();
-  $('#hcSug').onclick = () => { let n = 0; mios().forEach(t => { const s = sugerenciaHE(t, fecha); if (s > 0) { L[t.id] = s; n++; } }); pintar(); toast(n ? `${n} trabajadores con horas extras según su salida (tolerancia ${cfgRH().tolerancia} min, redondeo ${cfgRH().redondeo} h)` : 'Nadie salió después de su horario ese día', 4000); };
+  $('#hcSug').onclick = () => { let n = 0; mios().forEach(t => { const s = sugerenciaHE(t, fecha); if (s > 0) { L[t.id] = s; n++; } }); pintar(); toast(n ? `${n} trabajadores con horas extras según su salida (tolerancia ${cfgRH().tolerancia} min, redondeo ${cfgRH().redondeo} h)` : 'Nadie salió después de su horario ese día', 4000); if (n) toast(`Sugeridas según su salida, ya con el descuento de quien llegó tarde (tolerancia ${cfgRH().tolerancia} min, redondeo ${cfgRH().redondeo} h)`, 4500); };
   $('#hcOk').onclick = async e => { const ids = Object.keys(L); if (!ids.length) return toast('Pon horas a algún trabajador');
     if (bloqueoRH(fecha)) return toast(bloqueoRH(fecha), 4500);
     const sin = ids.filter(id => { const a = asisDe(id, fecha); return !(a && a.entrada && a.salida); });
     if (sin.length && await confirmar('Hay trabajadores sin asistencia', `${sin.length} no tienen asistencia completa el ${fFecha(fecha)}. Sus horas extras se guardan pero <b>no se pagarán</b>.`, { ok: 'Guardar de todos modos' }) === null) return;
-    await accion(e.target, async () => { await DB.insert('horas_extras', ids.map(id => { const a = asisDe(id, fecha); return { obra_id: S.obra.id, trabajador_id: id, fecha, horas: L[id], motivo: $('#hcM').value.trim(), estado: 'capturada', capturo: S.me.id, sin_asistencia: !(a && a.entrada && a.salida) }; })); await log('horas_extras', null, 'capturar', `${ids.length} registros de horas extras del ${fFecha(fecha)} capturados por ${S.me.nombre}`); S.rhDesde = null; });
+    const tard = ids.map(id => { const t = trab(id), min = retardoDe(t, fecha); return min ? { id, t, min, desc: descuentoRetardo(min), horas: L[id], entro: hhmm(asisDe(id, fecha).entrada), prog: hhmm(horaProg(t, fecha).toISOString()) } : null; }).filter(Boolean);
+    let desc = false; if (tard.length) { desc = await preguntarRetardos(tard); if (desc === null) return; }
+    const RT = Object.fromEntries(tard.map(x => [x.id, x]));
+    await accion(e.target, async () => { await DB.insert('horas_extras', ids.map(id => { const a = asisDe(id, fecha); const x = RT[id]; return { obra_id: S.obra.id, trabajador_id: id, fecha, horas: x && desc ? Math.max(0, L[id] - x.desc) : L[id], horas_capturadas: x && desc ? L[id] : null, retardo_min: x ? x.min : null, motivo: $('#hcM').value.trim(), estado: 'capturada', capturo: S.me.id, sin_asistencia: !(a && a.entrada && a.salida) }; })); await log('horas_extras', null, 'capturar', `${ids.length} registros de horas extras del ${fFecha(fecha)} capturados por ${S.me.nombre}`); S.rhDesde = null; });
     toast('Horas extras guardadas'); location.hash = 'horas/lista'; };
 }
 function listaHE(W) {
@@ -2271,7 +2384,7 @@ function listaHE(W) {
   W.innerHTML = `<div class="row" style="margin-bottom:10px"><select class="i" id="hlP" style="max-width:260px">${P.map((x, k) => `<option value="${k}" ${k === p ? 'selected' : ''}>${fFecha(x.inicio)} – ${fFecha(x.fin)}</option>`).join('')}</select><select class="i" id="hlE" style="max-width:200px"><option value="">Todas</option><option value="capturada">Por autorizar</option><option value="autorizada">Autorizadas</option><option value="rechazada">Rechazadas</option><option value="sin">Sin asistencia (no se pagan)</option></select><span class="sp"></span>${perm('autorizar_he') ? '<button class="btn ok" id="hlAll">Autorizar todas las capturadas con asistencia</button>' : ''}</div><div id="hlR"></div>`;
   const filas = () => { const x = P[p], e = $('#hlE').value; return (S.d.horas_extras || []).filter(h => h.obra_id === S.obra.id && h.fecha >= x.inicio && h.fecha <= x.fin && (!e || (e === 'sin' ? h.sin_asistencia : h.estado === e))).sort((a, b) => a.fecha < b.fecha ? 1 : -1); };
   const pintar = async () => { p = S._heP = +$('#hlP').value; await asegurarRango(P[p].inicio); const L = filas(); const tot = L.filter(h => h.estado !== 'rechazada' && !h.sin_asistencia).reduce((s, h) => s + num(h.horas), 0);
-    $('#hlR').innerHTML = `<div class="sm" style="margin-bottom:6px">${L.length} registros · ${tot} horas pagables</div><div class="tw"><table class="t"><tr><th>Fecha</th><th>No.</th><th>Trabajador</th><th class="n">Horas</th><th>Motivo</th><th>Capturó</th><th>Estado</th><th></th></tr>${L.map(h => { const t = trab(h.trabajador_id) || {}; return `<tr class="${h.sin_asistencia ? 'xbad' : ''}"><td>${fFecha(h.fecha)}</td><td class="mono">${esc(t.no_empleado || '')}</td><td><b>${esc(t.nombre || '')}</b></td><td class="n">${fCant(h.horas)}</td><td class="xs">${esc(h.motivo || '')}</td><td class="xs">${esc(perfilNombre(h.capturo))}</td><td>${h.sin_asistencia ? '<span class="tag bad">Sin asistencia · no se paga</span> ' : ''}${h.estado === 'autorizada' ? '<span class="tag ok">Autorizada</span>' : h.estado === 'rechazada' ? '<span class="tag">Rechazada</span>' : '<span class="tag warn">Por autorizar</span>'}</td><td class="n">${perm('autorizar_he') && h.estado === 'capturada' ? `<button class="btn sm ok" data-a="${h.id}">Autorizar</button><button class="btn sm bad" data-r="${h.id}">✕</button>` : ''}${(perm('autorizar_he') || (h.capturo === S.me.id && h.estado === 'capturada')) ? ` <button class="btn sm" data-d="${h.id}" title="Borrar">🗑</button>` : ''}</td></tr>`; }).join('')}</table></div>`;
+    $('#hlR').innerHTML = `<div class="sm" style="margin-bottom:6px">${L.length} registros · ${tot} horas pagables</div><div class="tw"><table class="t"><tr><th>Fecha</th><th>No.</th><th>Trabajador</th><th class="n">Horas</th><th>Motivo</th><th>Capturó</th><th>Estado</th><th></th></tr>${L.map(h => { const t = trab(h.trabajador_id) || {}; return `<tr class="${h.sin_asistencia ? 'xbad' : ''}"><td>${fFecha(h.fecha)}</td><td class="mono">${esc(t.no_empleado || '')}</td><td><b>${esc(t.nombre || '')}</b></td><td class="n">${h.horas_capturadas != null && num(h.horas_capturadas) > num(h.horas) ? `<s class="xs">${fCant(h.horas_capturadas)}</s> ` : ''}${fCant(h.horas)}${(() => { const m = t.id ? retardoDe(t, h.fecha) : 0; return m ? `<div class="xs" style="color:var(--bad)">⏰ ${txtRet(m)} tarde${h.horas_capturadas != null && num(h.horas_capturadas) > num(h.horas) ? ' · descontado' : ' · sin descontar'}</div>` : ''; })()}</td><td class="xs">${esc(h.motivo || '')}</td><td class="xs">${esc(perfilNombre(h.capturo))}</td><td>${h.sin_asistencia ? '<span class="tag bad">Sin asistencia · no se paga</span> ' : ''}${h.estado === 'autorizada' ? '<span class="tag ok">Autorizada</span>' : h.estado === 'rechazada' ? '<span class="tag">Rechazada</span>' : '<span class="tag warn">Por autorizar</span>'}</td><td class="n">${perm('autorizar_he') && h.estado === 'capturada' ? `<button class="btn sm ok" data-a="${h.id}">Autorizar</button><button class="btn sm bad" data-r="${h.id}">✕</button>` : ''}${(perm('autorizar_he') || (h.capturo === S.me.id && h.estado === 'capturada')) ? ` <button class="btn sm" data-d="${h.id}" title="Borrar">🗑</button>` : ''}</td></tr>`; }).join('')}</table></div>`;
     const upd = async (id, patch) => { const h0 = (S.d.horas_extras || []).find(x => x.id === id); if (h0 && bloqueoRH(h0.fecha)) return toast(bloqueoRH(h0.fecha), 4500); try { await DB.update('horas_extras', id, patch); S.rhDesde = null; await asegurarRango(P[p].inicio); pintar(); } catch (er) { toast('No se pudo: ' + er.message, 4500); } };
     $$('[data-a]', W).forEach(b => b.onclick = () => upd(b.dataset.a, { estado: 'autorizada', autorizo: S.me.id }));
     $$('[data-r]', W).forEach(b => b.onclick = () => upd(b.dataset.r, { estado: 'rechazada', autorizo: S.me.id }));
@@ -2309,7 +2422,7 @@ VIEWS.nomina = (V, sub) => {
 function vistaPeriodo(W) {
   const P = periodos(10); let p = S._noP ?? (P[0].fin >= hoyISO() && P.length > 1 && hoyISO() <= sumDias(P[0].inicio, 2) ? 1 : 0);
   const sueldo = perm('ver_sueldos');
-  W.innerHTML = `<div class="row" style="margin-bottom:10px"><select class="i" id="npP" style="max-width:280px">${P.map((x, k) => { const c = (S.d.nominas || []).find(n => (n.tipo || 'obra') === 'obra' && n.inicio === x.inicio && n.fin === x.fin); return `<option value="${k}" ${k === p ? 'selected' : ''}>${fFecha(x.inicio)} – ${fFecha(x.fin)}${c ? ' · CERRADA' : ''}</option>`; }).join('')}</select><span class="sp"></span><button class="btn" id="npX">${ic('down', 16)} Excel para enviar</button>${perm('cerrar_nomina') ? '<button class="btn p" id="npC">Cerrar quincena</button>' : ''}</div><div id="npR"></div>`;
+  W.innerHTML = `<div class="row" style="margin-bottom:10px"><select class="i" id="npP" style="max-width:280px">${P.map((x, k) => { const c = (S.d.nominas || []).find(n => (n.tipo || 'obra') === 'obra' && n.inicio === x.inicio && n.fin === x.fin); return `<option value="${k}" ${k === p ? 'selected' : ''}>${fFecha(x.inicio)} – ${fFecha(x.fin)}${c ? ' · CERRADA' : ''}</option>`; }).join('')}</select><span class="sp"></span><button class="btn" id="npX">${ic('down', 16)} Excel</button><button class="btn" id="npE">${ic('send', 16)} Enviar</button>${perm('cerrar_nomina') ? '<button class="btn p" id="npC">Cerrar quincena</button>' : ''}</div><div id="npR"></div>`;
   const pintar = async () => {
     p = S._noP = +$('#npP').value; const per = P[p]; await asegurarRango(per.inicio);
     const cer = (S.d.nominas || []).find(n => (n.tipo || 'obra') === 'obra' && n.inicio === per.inicio && n.fin === per.fin);
@@ -2321,30 +2434,25 @@ function vistaPeriodo(W) {
       (N.heSinAsis.length ? `<div class="card" style="margin-top:14px"><h2 style="color:var(--bad)">${ic('alert')} Horas extras sin asistencia (no se pagan)</h2><div class="tw"><table class="t"><tr><th>Fecha</th><th>No.</th><th>Trabajador</th><th class="n">Horas</th><th>Capturó</th></tr>${N.heSinAsis.map(x => `<tr><td>${fFecha(x.h.fecha)}</td><td class="mono">${esc(x.t.no_empleado || '')}</td><td>${esc(x.t.nombre || '')}</td><td class="n">${fCant(x.h.horas)}</td><td class="xs">${esc(perfilNombre(x.h.capturo))}</td></tr>`).join('')}</table></div></div>` : '');
   };
   $('#npP').onchange = pintar; pintar();
-  $('#npX').onclick = async () => { const per = P[p]; const cer = (S.d.nominas || []).find(n => (n.tipo || 'obra') === 'obra' && n.inicio === per.inicio && n.fin === per.fin); const snap = cer ? cer.datos : snapshotNomina(calcularNomina(per), per); exportarNomina(snap, per); };
-  if ($('#npC')) $('#npC').onclick = async e => { const per = P[p]; const N = calcularNomina(per);
+  const snapP = () => { const per = P[p]; const cer = (S.d.nominas || []).find(n => (n.tipo || 'obra') === 'obra' && n.inicio === per.inicio && n.fin === per.fin); return [cer ? cer.datos : snapshotNomina(calcularNomina(per), per), per]; };
+  $('#npX').onclick = () => { const [d, per] = snapP(); exportarNomina(d, per); };
+  $('#npE').onclick = () => { const [d, per] = snapP(); exportarNomina(d, per, true); };
+  if ($('#npC')) $('#npC').onclick = async e => { const per = P[p]; const N = calcularNomina(per); const RT = heConRetardo(per.inicio, per.fin);
+    if (RT.length) { const r = await new Promise(res => modal(`<h3 class="mh">⏰ Antes de cerrar: llegadas tarde con horas extras</h3><div class="sm">${RT.length} registros de horas extras son de gente que llegó tarde y <b>no tienen descuento</b> (${fCant(RT.reduce((s, x) => s + Math.min(x.desc, num(x.h.horas)), 0))} h en total).</div><div class="tw" style="max-height:300px;margin-top:8px"><table class="t"><tr><th>Fecha</th><th>Trabajador</th><th class="c">Entró</th><th class="n">HE</th><th class="n">Descontar</th></tr>${RT.map(x => `<tr><td>${fFecha(x.h.fecha)}</td><td>${esc(x.t.nombre)}</td><td class="c" style="color:var(--bad)">${x.entro} <span class="xs">(${x.prog})</span></td><td class="n">${fCant(x.h.horas)}</td><td class="n">−${fCant(x.desc)}</td></tr>`).join('')}</table></div><div class="row" style="margin-top:14px"><button class="btn" id="rqX">Revisar primero</button><span class="sp"></span><button class="btn" id="rqN">Cerrar sin descontar</button><button class="btn p" id="rqS">Descontar y cerrar</button></div>`, (box, close) => { $('#rqX', box).onclick = () => { close(); res(null); }; $('#rqN', box).onclick = () => { close(); res(false); }; $('#rqS', box).onclick = () => { close(); res(true); }; }));
+      if (r === null) return ir('horas/retardos'); if (r) { await aplicarDescuentos(RT); Object.assign(N, calcularNomina(per)); } }
     if (await confirmar('Cerrar quincena', `Se congela la nómina del ${fFecha(per.inicio)} al ${fFecha(per.fin)} con ${N.filas.length} trabajadores. Después ya no se podrá cambiar asistencia ni horas extras de esas fechas.${N.heSinAsis.length ? `<br><br><b>${N.heSinAsis.length} registros de horas extras sin asistencia</b> quedan fuera del pago.` : ''}`, { ok: 'Cerrar quincena' }) === null) return;
     await accion(e.target, async () => { await DB.insert('nominas', [{ obra_id: S.obra.id, tipo: 'obra', inicio: per.inicio, fin: per.fin, estado: 'cerrada', cerrada_por: S.me.id, cerrada_en: new Date().toISOString(), datos: snapshotNomina(N, per) }]); await log('nominas', null, 'cerrar', `Quincena ${fFecha(per.inicio)} – ${fFecha(per.fin)} cerrada por ${S.me.nombre}`); });
     toast('Quincena cerrada y congelada'); ir('nomina/periodo'); };
 }
 function snapshotNomina(N, per) {
   return { inicio: per.inicio, fin: per.fin, dias: N.dias, excluidos: N.excluidos.length, generado: new Date().toISOString(),
-    filas: N.filas.map(f => ({ no: f.t.no_empleado, nombre: f.t.nombre, empresa: f.t.empresa || '', puesto: f.t.puesto || '', categoria: f.t.categoria || '', ajustero: f.t.ajustero || '', nacionalidad: f.t.nacionalidad || '', estatus: f.t.estatus, d: N.dias.map(d => f.porDia[d].v), he: N.dias.map(d => f.porDia[d].he), dias: f.dias, inc: f.inc, faltas: f.faltas, heT: f.he, heSin: f.heSin, sd: f.sd, impDias: f.impDias, impHE: f.impHE })),
+    filas: N.filas.map(f => ({ no: f.t.no_empleado, nombre: f.t.nombre, supervisor: f.t.supervisor_id ? perfilNombre(f.t.supervisor_id) : '', contrato: ((S.d.obras.find(o => o.id === f.t.obra_id) || S.obra).contrato) || S.obra.clave || '', forma_pago: ((f.t.datos_integra || {}).TIPO_PAGO || (f.t.datos_integra || {})['TIPO DE PAGO'] || 'DIAS'), di: N.dias.map(d => f.porDia[d].inc && f.porDia[d].v < 1), rt: N.dias.map(d => retardoDe(f.t, d)), empresa: f.t.empresa || '', puesto: f.t.puesto || '', categoria: f.t.categoria || '', ajustero: f.t.ajustero || '', nacionalidad: f.t.nacionalidad || '', estatus: f.t.estatus, d: N.dias.map(d => f.porDia[d].v), he: N.dias.map(d => f.porDia[d].he), dias: f.dias, inc: f.inc, faltas: f.faltas, heT: f.he, heSin: f.heSin, sd: f.sd, impDias: f.impDias, impHE: f.impHE })),
     heSinAsis: N.heSinAsis.map(x => ({ fecha: x.h.fecha, no: x.t.no_empleado, nombre: x.t.nombre, horas: num(x.h.horas), capturo: perfilNombre(x.h.capturo) })) };
 }
 function tablaNomina(D, sueldo) {
   const v = x => x === 1 ? '1' : x === 0 ? '' : String(x);
   return `<div class="tw"><table class="t nom"><tr><th>No.</th><th>Nombre</th><th>Ajustero</th>${D.dias.map(d => `<th class="c">${diaSem(d).slice(0, 2)}<br>${d.slice(8)}</th>`).join('')}<th class="n">Días</th><th class="n">HE</th><th class="n">Faltas</th>${sueldo ? '<th class="n">Salario</th><th class="n">Importe días</th><th class="n">Importe HE</th>' : ''}</tr>
-    ${D.filas.map(f => `<tr><td class="mono">${esc(f.no)}</td><td class="nm"><b>${esc(f.nombre)}</b><div class="xs">${esc([f.puesto, f.categoria].filter(Boolean).join(' · '))}${f.estatus === 'baja' ? ' · <span style="color:var(--bad)">BAJA</span>' : ''}</div></td><td class="xs">${esc(f.ajustero || f.empresa || '')}</td>${f.d.map((x, k) => `<td class="c ${x === 1 ? 'd1' : x > 0 ? 'dh' : ''}">${v(x)}${f.he[k] ? `<sup>+${f.he[k]}</sup>` : ''}</td>`).join('')}<td class="n"><b>${fCant(f.dias)}</b></td><td class="n">${f.heT ? fCant(f.heT) : ''}</td><td class="n">${f.faltas || ''}</td>${sueldo ? `<td class="n">${f.sd != null ? fMon(f.sd) : '—'}</td><td class="n">${f.impDias != null ? fMon(f.impDias) : '—'}</td><td class="n">${f.impHE != null ? fMon(f.impHE) : '—'}</td>` : ''}</tr>`).join('')}</table></div>`;
-}
-function exportarNomina(D, per) {
-  const sueldo = perm('ver_sueldos');
-  const hd = ['No.', 'Nombre', 'Oficio', 'Categoría', 'Ajustero'].concat(D.dias.map(d => `${diaSem(d)} ${fFecha(d)}`)).concat(['Días', 'Incompletos', 'Faltas']).concat(D.dias.map(d => `HE ${fFecha(d)}`)).concat(['Total HE']).concat(sueldo ? ['Salario diario', 'Importe días', 'Importe HE', 'Total'] : []);
-  const rows = D.filas.map(f => [f.no, f.nombre, f.puesto, f.categoria || '', f.ajustero || ''].concat(f.d).concat([f.dias, f.inc, f.faltas]).concat(f.he.map(x => x || '')).concat([f.heT]).concat(sueldo ? [f.sd ?? '', f.impDias ?? '', f.impHE ?? '', f.impDias != null ? r4(f.impDias + (f.impHE || 0)) : ''] : []));
-  const nD = D.dias.length, base = 5 + nD + 3 + nD + 1;
-  exportar(`NOMINA ${S.obra.contrato || S.obra.clave} ${fFecha(per.inicio).replace(/\//g, '-')} al ${fFecha(per.fin).replace(/\//g, '-')}`, [
-    { name: 'NÓMINA', rows: [hd, ...rows], widths: [8, 34, 16, 13, 28].concat(D.dias.map(() => 9)).concat([8, 10, 8]).concat(D.dias.map(() => 9)).concat([9, 12, 14, 14, 14]), money: sueldo ? [base, base + 1, base + 2, base + 3] : [] },
-    { name: 'HE SIN ASISTENCIA', rows: [['Fecha', 'No.', 'Nombre', 'Horas', 'Capturó']].concat(D.heSinAsis.map(x => [fFecha(x.fecha), x.no, x.nombre, x.horas, x.capturo])), widths: [12, 8, 34, 8, 28] }]);
+    ${D.filas.map(f => `<tr><td class="mono">${esc(f.no)}</td><td class="nm"><b>${esc(f.nombre)}</b><div class="xs">${esc([f.puesto, f.categoria].filter(Boolean).join(' · '))}${f.estatus === 'baja' ? ' · <span style="color:var(--bad)">BAJA</span>' : ''}</div></td><td class="xs">${esc(f.ajustero || f.empresa || '')}</td>${f.d.map((x, k) => `<td class="c ${x === 1 ? 'd1' : x > 0 ? 'dh' : ''} ${f.rt && f.rt[k] ? 'dt' : ''}" title="${f.rt && f.rt[k] ? 'Llegó ' + txtRet(f.rt[k]) + ' tarde' : ''}">${v(x)}${f.rt && f.rt[k] ? '<i>⏰</i>' : ''}${f.he[k] ? `<sup>+${f.he[k]}</sup>` : ''}</td>`).join('')}<td class="n"><b>${fCant(f.dias)}</b></td><td class="n">${f.heT ? fCant(f.heT) : ''}</td><td class="n">${f.faltas || ''}</td>${sueldo ? `<td class="n">${f.sd != null ? fMon(f.sd) : '—'}</td><td class="n">${f.impDias != null ? fMon(f.impDias) : '—'}</td><td class="n">${f.impHE != null ? fMon(f.impHE) : '—'}</td>` : ''}</tr>`).join('')}</table></div>`;
 }
 function vistaCerradas(W) {
   const L = (S.d.nominas || []).filter(n => n.tipo === 'mex' ? perm('nomina_mex') : perm('ver_nomina')).sort((a, b) => a.inicio < b.inicio ? 1 : a.inicio > b.inicio ? -1 : (a.tipo || '') < (b.tipo || '') ? 1 : -1);
@@ -2355,7 +2463,7 @@ function vistaReglas(W) {
   const c = cfgRH();
   W.innerHTML = `<div class="card"><h2>Reglas de asistencia y nómina · ${esc(S.obra.contrato || S.obra.clave)}</h2><div class="grid g3 st">
     <label class="f">Diurno entra<input class="i" type="time" id="rgDE" value="${c.diurno.entrada}"></label><label class="f">Diurno sale<input class="i" type="time" id="rgDS" value="${c.diurno.salida}"></label><label class="f">Hora de corte (nocturno)<input class="i num" id="rgC" inputmode="numeric" value="${c.corte}"></label>
-    <label class="f">Nocturno entra<input class="i" type="time" id="rgNE" value="${c.nocturno.entrada}"></label><label class="f">Nocturno sale (día siguiente)<input class="i" type="time" id="rgNS" value="${c.nocturno.salida}"></label><label class="f">Tolerancia para horas extras (min)<input class="i num" id="rgT" inputmode="numeric" value="${c.tolerancia}"></label>
+    <label class="f">Nocturno entra<input class="i" type="time" id="rgNE" value="${c.nocturno.entrada}"></label><label class="f">Nocturno sale (día siguiente)<input class="i" type="time" id="rgNS" value="${c.nocturno.salida}"></label><label class="f">Tolerancia (min) para llegada tarde y horas extras<input class="i num" id="rgT" inputmode="numeric" value="${c.tolerancia}"></label>
     <label class="f">Redondeo de horas extras<select class="i" id="rgR"><option value="0.5" ${c.redondeo == 0.5 ? 'selected' : ''}>Cada media hora</option><option value="1" ${c.redondeo == 1 ? 'selected' : ''}>Cada hora</option></select></label>
     <label class="f">Si solo tiene entrada o solo salida, el día vale<select class="i" id="rgI"><option value="0" ${c.incompleto == 0 ? 'selected' : ''}>0 (no se paga)</option><option value="0.5" ${c.incompleto == 0.5 ? 'selected' : ''}>0.5 (medio día)</option></select></label>
     <label class="f">No incluir en esta nómina (nacionalidades)<input class="i" id="rgX" value="${esc((c.excluir || []).join(', '))}" placeholder="MEX"></label>
@@ -2364,8 +2472,20 @@ function vistaReglas(W) {
     <label class="f">Horas de la jornada<input class="i num" id="rgH" value="${c.horas_jornada}"></label>
     <label class="f">Factor de pago de horas extras<input class="i num" id="rgF" value="${c.factor_he}"></label></div>
     <div class="xs" style="margin-top:8px">Hora de corte: el nocturno que checa antes de esa hora se toma como SALIDA de la jornada del día anterior. Importe de HE = horas × (salario diario ÷ horas de jornada) × factor.</div>
+    <div class="sec-t" style="margin-top:16px">📍 Ubicación para marcar asistencia</div>
+    <div class="grid g3 st"><label class="f">Al escanear<select class="i" id="rgUm"><option value="exigir" ${c.ubic.modo === 'exigir' ? 'selected' : ''}>Exigir: solo se puede marcar dentro de la obra</option><option value="registrar" ${c.ubic.modo === 'registrar' ? 'selected' : ''}>Solo anotar dónde estaba</option><option value="no" ${c.ubic.modo === 'no' ? 'selected' : ''}>No pedir ubicación</option></select></label>
+    <label class="f">Radio permitido (metros)<input class="i num" id="rgUr" value="${num(c.ubic.radio) || 500}"></label>
+    <label class="f">Lector USB del kiosco<select class="i" id="rgUu"><option value="1" ${c.ubic.usb_libre !== false ? 'selected' : ''}>No pide ubicación (la compu está en la obra)</option><option value="0" ${c.ubic.usb_libre === false ? 'selected' : ''}>También pide ubicación</option></select></label></div>
+    <div class="row" style="margin-top:8px"><span class="xs" id="rgUt">${c.ubic.lat != null ? `Ubicación de la obra: ${Number(c.ubic.lat).toFixed(5)}, ${Number(c.ubic.lng).toFixed(5)}` : '<b style="color:var(--bad)">La obra todavía no tiene ubicación guardada.</b>'}</span><span class="sp"></span><button class="btn" id="rgUg" type="button">${ic('pin', 16)} Guardar mi ubicación como la obra</button></div>
+    <div class="xs">Párate en el centro de la obra (o en la entrada) y toca el botón. Con "Exigir", nadie puede registrar entrada ni salida si su celular está fuera del radio o sin GPS.</div>
     <div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn p" id="rgOk">Guardar reglas</button></div></div>`;
+  let UB = { ...c.ubic };
+  $('#rgUg').onclick = () => { if (!navigator.geolocation) return toast('Este dispositivo no tiene GPS'); $('#rgUt').textContent = 'Leyendo ubicación…';
+    navigator.geolocation.getCurrentPosition(p => { UB.lat = p.coords.latitude; UB.lng = p.coords.longitude; $('#rgUt').innerHTML = `Nueva ubicación: ${UB.lat.toFixed(5)}, ${UB.lng.toFixed(5)} (±${Math.round(p.coords.accuracy)} m) · <b>toca Guardar reglas</b>`; if ($('#rgUm').value === 'registrar') $('#rgUm').value = 'exigir'; },
+      er => { $('#rgUt').textContent = er.code === 1 ? 'Permiso de ubicación negado' : 'No se pudo leer la ubicación'; }, { enableHighAccuracy: true, timeout: 20000 }); };
   $('#rgOk').onclick = async e => { const cfg = { diurno: { entrada: $('#rgDE').value, salida: $('#rgDS').value }, nocturno: { entrada: $('#rgNE').value, salida: $('#rgNS').value }, corte: num($('#rgC').value) || 13, tolerancia: num($('#rgT').value), redondeo: num($('#rgR').value), incompleto: num($('#rgI').value), excluir: $('#rgX').value.split(/[,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean), periodo: { tipo: $('#rgP').value, base: $('#rgB').value }, horas_jornada: num($('#rgH').value) || 8, factor_he: num($('#rgF').value) || 1 };
+    cfg.ubic = { ...UB, modo: $('#rgUm').value, radio: num($('#rgUr').value) || 500, usb_libre: $('#rgUu').value === '1' };
+    if (cfg.ubic.modo === 'exigir' && cfg.ubic.lat == null) return toast('Primero guarda la ubicación de la obra (botón 📍) o elige "Solo anotar"', 4500);
     if (cfg.periodo.tipo === 'catorcena' && !cfg.periodo.base) return toast('Pon la fecha de inicio de un periodo de 14 días');
     await accion(e.target, () => DB.update('obras', S.obra.id, { config_rh: cfg })); S.obra = S.d.obras.find(o => o.id === S.obra.id) || S.obra; toast('Reglas guardadas'); ir('nomina/reglas'); };
 }
@@ -2467,17 +2587,17 @@ function tablaMex(F, editable, cuentas) {
     ${F.map(f => `<tr><td class="mono">${esc(f.no)}</td><td class="nm"><b>${esc(f.nombre)}</b><div class="xs">${esc([f.puesto, f.categoria].filter(Boolean).join(' · '))}${f.estatus === 'baja' ? ' · <span style="color:var(--bad)">BAJA</span>' : ''}${f.asis ? ` · ${f.asis} días con asistencia` : ''}</div></td><td class="n">${f.sd ? fMon(f.sd) : '<span style="color:var(--bad)">sin salario</span>'}</td><td class="n">${inp(f, 'dias', f.dias, 64)}</td><td class="n">${fMon(f.sueldo)}</td><td class="n">${inp(f, 'complemento', f.comp)}</td><td class="n">${inp(f, 'otros', f.otros)}</td><td class="n">${inp(f, 'descuentos', f.desc)}</td><td class="n"><b>${fMon(f.total)}</b></td>${cuentas ? `<td class="xs">${esc([f.banco, f.tipo_cuenta].filter(Boolean).join(' · ') || '—')}</td><td class="mono">${esc(f.cuenta || '—')}</td><td class="xs">${esc(f.titular || '')}</td>` : ''}<td>${editable ? `<input class="i" style="min-width:140px;padding:6px 8px" data-aj="${f.id}" data-k="nota" value="${esc(f.nota)}">` : esc(f.nota)}</td>${editable && perm('editar_personal') ? `<td><button class="btn sm" data-q="${f.id}" title="Quitar de esta nómina">✕</button></td>` : ''}</tr>`).join('')}
     <tr><td></td><td><b>TOTAL (${F.length})</b></td><td></td><td class="n"><b>${fCant(F.reduce((s, f) => s + f.dias, 0))}</b></td><td class="n"><b>${fMon(F.reduce((s, f) => s + f.sueldo, 0))}</b></td><td class="n">${fMon(F.reduce((s, f) => s + f.comp, 0))}</td><td class="n">${fMon(F.reduce((s, f) => s + f.otros, 0))}</td><td class="n">${fMon(F.reduce((s, f) => s + f.desc, 0))}</td><td class="n"><b>${fMon(F.reduce((s, f) => s + f.total, 0))}</b></td>${cuentas ? '<td></td><td></td><td></td>' : ''}<td></td>${editable && perm('editar_personal') ? '<td></td>' : ''}</tr></table></div>`;
 }
-function exportarMex(F, per) {
+function exportarMex(F, per, enviar = false) {
   const cuentas = perm('ver_cuentas'); const n = F.length;
   const hd = ['No.', 'Nombre', 'Oficio', 'Categoría', 'Salario diario', 'Días', 'Sueldo', 'Complemento', 'Otros', 'Descuentos', 'Total a pagar'].concat(cuentas ? ['Banco', 'Tipo de cuenta', 'Cuenta', 'Titular', 'Cédula titular'] : []).concat(['Nota']);
   const rows = F.map((f, k) => { const r = k + 2; return [f.no, f.nombre, f.puesto, f.categoria, f.sd, f.dias, { f: `E${r}*F${r}` }, f.comp, f.otros, f.desc, { f: `G${r}+H${r}+I${r}-J${r}` }].concat(cuentas ? [f.banco, f.tipo_cuenta, String(f.cuenta || ''), f.titular, String(f.cedula_titular || '')] : []).concat([f.nota]); });
   const tot = ['', 'TOTAL', '', '', '', { f: `SUM(F2:F${n + 1})` }, { f: `SUM(G2:G${n + 1})` }, { f: `SUM(H2:H${n + 1})` }, { f: `SUM(I2:I${n + 1})` }, { f: `SUM(J2:J${n + 1})` }, { f: `SUM(K2:K${n + 1})` }];
-  exportar(`NOMINA MEXICANOS ${S.obra.contrato || S.obra.clave} ${fFecha(per.inicio).replace(/\//g, '-')} al ${fFecha(per.fin).replace(/\//g, '-')}`, [{ name: 'NÓMINA MEXICANOS', rows: [hd, ...rows, tot], widths: [8, 34, 16, 13, 13, 7, 14, 13, 12, 12, 15].concat(cuentas ? [14, 12, 18, 28, 16] : []).concat([28]), money: [4, 6, 7, 8, 9, 10] }]);
+  (enviar ? compartirXLSX : exportar)(`NOMINA MEXICANOS ${S.obra.contrato || S.obra.clave} ${fFecha(per.inicio).replace(/\//g, '-')} al ${fFecha(per.fin).replace(/\//g, '-')}`, [{ name: 'NÓMINA MEXICANOS', rows: [hd, ...rows, tot], widths: [8, 34, 16, 13, 13, 7, 14, 13, 12, 12, 15].concat(cuentas ? [14, 12, 18, 28, 16] : []).concat([28]), money: [4, 6, 7, 8, 9, 10] }]);
 }
 function vistaMex(W) {
   const P = periodos(10); let p = S._mxP ?? 0; const cuentas = perm('ver_cuentas');
   const cerrada = per => (S.d.nominas || []).find(n => n.tipo === 'mex' && n.inicio === per.inicio && n.fin === per.fin);
-  W.innerHTML = `<div class="row" style="margin-bottom:10px"><select class="i" id="mxP" style="max-width:280px">${P.map((x, k) => `<option value="${k}" ${k === p ? 'selected' : ''}>${fFecha(x.inicio)} – ${fFecha(x.fin)}${cerrada(x) ? ' · CERRADA' : ''}</option>`).join('')}</select>${perm('editar_personal') ? `<input class="i" id="mxA" placeholder="Agregar trabajador (No. o nombre)…" style="max-width:280px">` : ''}<span class="sp"></span><button class="btn" id="mxX">${ic('down', 16)} Excel</button><button class="btn p" id="mxC">Cerrar nómina</button></div>
+  W.innerHTML = `<div class="row" style="margin-bottom:10px"><select class="i" id="mxP" style="max-width:280px">${P.map((x, k) => `<option value="${k}" ${k === p ? 'selected' : ''}>${fFecha(x.inicio)} – ${fFecha(x.fin)}${cerrada(x) ? ' · CERRADA' : ''}</option>`).join('')}</select>${perm('editar_personal') ? `<input class="i" id="mxA" placeholder="Agregar trabajador (No. o nombre)…" style="max-width:280px">` : ''}<span class="sp"></span><button class="btn" id="mxX">${ic('down', 16)} Excel</button><button class="btn" id="mxE">${ic('send', 16)} Enviar</button><button class="btn p" id="mxC">Cerrar nómina</button></div>
     <div class="xs" style="margin-bottom:8px">Entra quien tenga nacionalidad <b>${esc((cfgRH().excluir || []).join(', ') || '—')}</b> (se cambia en Reglas). Los días salen del periodo completo (o desde su ingreso / hasta su baja) y se pueden ajustar. Sueldo = salario diario × días · Total = sueldo + complemento + otros − descuentos.${cuentas ? '' : ' <b>No tienes permiso para ver cuentas bancarias.</b>'}</div><div id="mxS"></div><div id="mxR"></div>`;
   let F = [];
   const pintar = async () => {
@@ -2503,10 +2623,126 @@ function vistaMex(W) {
         try { const r = await DB.update('trabajadores', t.id, { nacionalidad: nac, obra_id: t.obra_id || S.obra.id }); Object.assign(t, r); await log('trabajadores', t.id, 'nacionalidad', `${t.nombre} agregado a la nómina de mexicanos por ${S.me.nombre}`); $('#mxA').value = ''; box.innerHTML = ''; toast(`${t.nombre} agregado`); pintar(); } catch (er) { toast('No se pudo: ' + er.message, 4500); } }); }; }
   $('#mxP').onchange = pintar; pintar();
   $('#mxX').onclick = () => exportarMex(F, P[p]);
+  $('#mxE').onclick = () => exportarMex(F, P[p], true);
   $('#mxC').onclick = async e => { const per = P[p]; F = calcMex(per); if (!F.length) return toast('No hay nadie en esta nómina');
     if (await confirmar('Cerrar nómina de mexicanos', `Se congela la nómina del ${fFecha(per.inicio)} al ${fFecha(per.fin)}: ${F.length} personas, total ${fMon(F.reduce((s, f) => s + f.total, 0))}.`, { ok: 'Cerrar nómina' }) === null) return;
     await accion(e.target, async () => { await DB.insert('nominas', [{ obra_id: S.obra.id, tipo: 'mex', inicio: per.inicio, fin: per.fin, estado: 'cerrada', cerrada_por: S.me.id, cerrada_en: new Date().toISOString(), datos: { inicio: per.inicio, fin: per.fin, filas: F, generado: new Date().toISOString() } }]); await log('nominas', null, 'cerrar', `Nómina de mexicanos ${fFecha(per.inicio)} – ${fFecha(per.fin)} cerrada por ${S.me.nombre}`); });
     toast('Nómina de mexicanos cerrada'); exportarMex(F, per); ir('nomina/mex'); };
+}
+
+// ----- Enviar un Excel (celular: WhatsApp / correo; compu: se descarga para adjuntarlo) -----
+async function compartirXLSX(nombre, hojas) {
+  const fn = nombre.replace(/[\\/:*?"<>|]/g, '-') + '.xlsx';
+  try {
+    const blob = XLSXLite.blob(hojas); const file = new File([blob], fn, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: fn, text: `I2M · ${S.obra.nombre} · ${fn}` }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  exportar(nombre, hojas); toast('Se descargó el Excel: adjúntalo en tu correo o WhatsApp', 4500);
+}
+
+// ----- Nómina en el mismo formato del Reporte del MAESTRO -----
+const DIA_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const xcol = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+function hojasNomina(D, per) {
+  const sueldo = perm('ver_sueldos'), c = cfgRH(), nD = D.dias.length, F = D.filas;
+  const hj = c.horas_jornada || 8, fac = c.factor_he || 1;
+  const T0 = 10 + 3 * nD; // TOTAL DIAS ADMIN
+  const C = { adm: T0, aju: T0 + 1, he: T0 + 2, cd: T0 + 3, che: T0 + 4, atr: T0 + 5, ct: T0 + 6, desc: T0 + 7, pre: T0 + 8, tp: T0 + 9, obs: T0 + 10, fp: T0 + 12 };
+  const r1 = ['', '', '', 'FECHA INICIAL:', fFecha(per.inicio), 'FECHA FINAL:', fFecha(per.fin), '', '', ''], r2 = Array(10).fill('');
+  D.dias.forEach(d => { r1.push(DIA_LARGO[new Date(d + 'T12:00:00').getDay()], '', ''); r2.push(fFecha(d), '', ''); });
+  const hd = ['No. EMPLEADO', 'OPERARIOS', 'AJUSTERO', 'SUPERVISOR', 'CATEGORIA', 'OFICIO', 'CONTRATO', 'GRATIFICACIONES', 'SALARIO X DIA', 'COSTE HORAS EXTRA'];
+  D.dias.forEach(d => { const f = fFecha(d); hd.push(`ADMIN\n${f}\n(DIAS)`, `AJUSTE\n${f}\n(DIAS)`, `EXTRA\n${f}\n(HORAS)`); });
+  hd.push('TOTAL DIAS ADMIN', 'TOTAL DIAS\n AJUSTE', 'TOTAL H. EXTRAS', 'COSTE DIAS', 'COSTE H. EXTRAS', 'ATRASOS/OTROS', 'COSTE TOTAL', 'DESCUENTOS', 'PRESTAMO', 'TOTAL A PAGAR', 'OBSERVACIONES', '', 'FORMA DE PAGO');
+  const rows = [[], r1, r2, hd];
+  const L = k => xcol(k);
+  F.forEach((f, k) => {
+    const r = rows.length + 1, row = [isFinite(+f.no) && f.no !== '' ? +f.no : f.no, f.nombre, f.ajustero || '', f.supervisor || '', f.categoria || '', f.puesto || '', f.contrato || S.obra.contrato || S.obra.clave || '', '',
+      sueldo && f.sd != null ? f.sd : '', sueldo && f.sd != null ? { f: `I${r}/${hj}*${fac}` } : ''];
+    D.dias.forEach((d, i) => row.push(f.d[i] === 0 ? 0 : f.d[i], '', f.he[i] || ''));
+    const cols = off => D.dias.map((d, i) => `${L(10 + 3 * i + off)}${r}`).join('+');
+    row.push({ f: cols(0) }, { f: `N(${cols(1).replace(/\+/g, ')+N(')})` }, { f: `N(${cols(2).replace(/\+/g, ')+N(')})` });
+    if (sueldo) row.push({ f: `(${L(C.adm)}${r}+${L(C.aju)}${r})*N(I${r})` }, { f: `${L(C.he)}${r}*N(J${r})` }, '', { f: `N(H${r})+${L(C.cd)}${r}+${L(C.che)}${r}+N(${L(C.atr)}${r})` }, '', '', { f: `${L(C.ct)}${r}-N(${L(C.desc)}${r})-N(${L(C.pre)}${r})` });
+    else row.push('', '', '', '', '', '', '');
+    row.push(f.estatus === 'baja' ? 'BAJA' : '', '', f.forma_pago || 'DIAS');
+    rows.push(row);
+  });
+  const ini = 5, fin = rows.length;
+  if (F.length) { const tot = ['', 'TOTAL', '', '', '', '', '', { f: `SUM(H${ini}:H${fin})` }, '', ''].concat(Array(3 * nD).fill(''));
+    [C.adm, C.aju, C.he].concat(sueldo ? [C.cd, C.che, C.atr, C.ct, C.desc, C.pre, C.tp] : []).forEach(ci => { while (tot.length < ci) tot.push(''); tot[ci] = { f: `SUM(${L(ci)}${ini}:${L(ci)}${fin})` }; });
+    rows.push(tot); }
+  const money = sueldo ? [7, 8, 9, C.cd, C.che, C.atr, C.ct, C.desc, C.pre, C.tp] : [];
+  const widths = [9, 32, 24, 16, 13, 14, 22, 13, 13, 13].concat(D.dias.map(() => [7, 7, 7]).flat()).concat([10, 10, 10, 14, 14, 12, 14, 12, 12, 14, 26, 3, 12]);
+  // AJUSTEROS
+  const aj = {}; F.forEach(f => { const k = f.ajustero || '(sin ajustero)'; const a = aj[k] || (aj[k] = { n: 0, dias: 0, he: 0, imp: 0 }); a.n++; a.dias += f.dias; a.he += f.heT; a.imp += (f.impDias || 0) + (f.impHE || 0); });
+  const ajRows = [['AJUSTERO', 'PERSONAS', 'DÍAS', 'H. EXTRAS'].concat(sueldo ? ['COSTE TOTAL'] : [])].concat(Object.entries(aj).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, a]) => [k, a.n, r4(a.dias), r4(a.he)].concat(sueldo ? [r4(a.imp)] : [])));
+  // TOTALES POR DÍA
+  const tdRows = [['FECHA', 'DÍA', 'CON ASISTENCIA', 'UNA SOLA MARCA', 'H. EXTRAS']].concat(D.dias.map((d, i) => [fFecha(d), DIA_LARGO[new Date(d + 'T12:00:00').getDay()], F.filter(f => f.d[i] === 1).length, F.filter(f => f.di && f.di[i]).length || '', r4(F.reduce((s, f) => s + (f.he[i] || 0), 0))]));
+  return [
+    { name: 'Reporte', rows, widths, money, header: false, headRows: [3], freeze: 4, wrap: [] },
+    { name: 'AJUSTEROS', rows: ajRows, widths: [34, 10, 10, 10, 16], money: sueldo ? [4] : [] },
+    { name: 'TOTALES POR DÍA', rows: tdRows, widths: [12, 12, 16, 16, 12] },
+    { name: 'LLEGADAS TARDE', rows: [['Fecha', 'No.', 'Nombre', 'Ajustero', 'Minutos tarde', 'H. extras ese día']].concat(F.flatMap(f => D.dias.map((d, i) => f.rt && f.rt[i] ? [fFecha(d), f.no, f.nombre, f.ajustero || '', f.rt[i], f.he[i] || ''] : null).filter(Boolean))), widths: [12, 8, 34, 28, 14, 16] },
+    { name: 'HE SIN ASISTENCIA', rows: [['Fecha', 'No.', 'Nombre', 'Horas', 'Capturó']].concat(D.heSinAsis.map(x => [fFecha(x.fecha), x.no, x.nombre, x.horas, x.capturo])), widths: [12, 8, 34, 8, 28] }];
+}
+function exportarNomina(D, per, enviar = false) {
+  const nombre = `NOMINA ${S.obra.contrato || S.obra.clave} ${fFecha(per.inicio).replace(/\//g, '-')} al ${fFecha(per.fin).replace(/\//g, '-')}`;
+  const H = hojasNomina(D, per); return enviar ? compartirXLSX(nombre, H) : exportar(nombre, H);
+}
+
+// ----- Fotos y documentos del trabajador -----
+const DOCS_T = [['foto', 'Foto de la persona'], ['doc_frente', 'Documento (frente)'], ['doc_vuelta', 'Documento (vuelta)']];
+const docDe = (tid, tipo) => (S.d.trab_docs || []).filter(d => d.trabajador_id === tid && d.tipo === tipo).sort((a, b) => a.creado < b.creado ? 1 : -1)[0];
+function bloqueDocsTrabajador(el, t) {
+  const verDoc = perm('ver_documentos'), ed = perm('editar_personal');
+  const T = DOCS_T.filter(([k]) => k === 'foto' || verDoc);
+  el.innerHTML = `<div class="sec-t">Foto y documento de identidad ${verDoc ? '' : '<span class="xs">(el documento solo lo ve quien tiene permiso)</span>'}</div><div class="docs-t">${T.map(([k, n]) => `<div class="dt" data-t="${k}"><div class="dt-img">${docDe(t.id, k) ? '<div class="ev-ld"></div>' : `<span>${ic(k === 'foto' ? 'users' : 'file', 26)}</span>`}</div><div class="xs">${n}</div>${ed ? `<label class="btn sm">${docDe(t.id, k) ? 'Cambiar' : 'Subir'}<input type="file" accept="image/*" ${k === 'foto' ? 'capture="user"' : 'capture="environment"'} hidden data-up="${k}"></label>` : ''}</div>`).join('')}</div>`;
+  T.forEach(async ([k]) => { const d = docDe(t.id, k); if (!d) return; try { const url = await DB.urlArchivo(d.ruta, 'personal'); const box = $(`[data-t="${k}"] .dt-img`, el); if (!box) return; box.innerHTML = `<img src="${url}" alt="">`; box.onclick = () => modal(`<img src="${url}" style="width:100%;border-radius:12px" alt=""><div class="row" style="margin-top:10px"><span class="xs">Subido el ${fFechaHora(d.creado)} por ${esc(perfilNombre(d.subido_por))}</span><span class="sp"></span><button class="btn" onclick="this.closest('.modal').remove()">Cerrar</button></div>`); } catch (e) { } });
+  $$('[data-up]', el).forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const k = inp.dataset.up;
+    try { const blob = await comprimirImagen(f, 1400, 0.75); const ruta = await DB.subirArchivo(blob, `${t.id}/${k}-${Date.now()}.jpg`, 'personal');
+      const [r] = await DB.insert('trabajador_docs', [{ trabajador_id: t.id, tipo: k, ruta, nombre: f.name, subido_por: S.me.id }]); (S.d.trab_docs || (S.d.trab_docs = [])).push(r);
+      if (k === 'foto') { const u = await DB.update('trabajadores', t.id, { foto_ruta: ruta }).catch(() => null); if (u) Object.assign(t, u); }
+      await log('trabajadores', t.id, 'documento', `${DOCS_T.find(x => x[0] === k)[1]} de ${t.nombre} subido por ${S.me.nombre}`);
+      toast('Guardado'); bloqueDocsTrabajador(el, t); } catch (e) { toast('No se pudo subir: ' + e.message, 4500); } });
+}
+
+// ----- Factura de la compra (en la OC) -----
+function bloqueFacturaOC(el, o) {
+  const puede = can.crearOC() || can.almacen(); if (!puede || ['borrador', 'cancelada', 'rechazada'].includes(o.estado)) return;
+  const tiene = (S.d.adjuntos || []).some(a => a.oc_id === o.id && !a.mov_id && a.tipo === 'factura');
+  el.innerHTML = `<div class="card"><h2>${ic('file')} Factura de la compra ${tiene ? '<span class="tag ok">Ya tiene factura</span>' : '<span class="tag warn">Sin factura</span>'}</h2><div class="xs" style="margin-bottom:8px">Sube la factura del proveedor (PDF o foto). Las facturas que llegan con el material se suben al recibir en almacén.</div><div id="foEv"></div><div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn p" id="foOk">Guardar factura</button></div></div>`;
+  const EV = bloqueEvidencias($('#foEv', el), { fotos: true, factura: true });
+  $('#foOk', el).onclick = async e => { const ev = await EV.obtener(); if (!ev.length) return toast('Elige la factura o toma la foto');
+    await accion(e.target, async () => { await guardarEvidencias(ev.map(x => x.tipo === 'foto' ? { ...x, tipo: 'factura' } : x), { oc_id: o.id }); await log('ordenes_compra', o.id, 'factura', `Factura de la OC ${o.folio} subida por ${S.me.nombre}`); });
+    toast('Factura guardada'); ir('oc/' + o.id); };
+}
+
+// ----- Salidas de material (con o sin requisa) -----
+function vistaSalidas(W, ref) {
+  if (ref === 'nueva') return formMovimiento(W, 'salida', { volver: 'salidas' });
+  const L = S.d.movimientos.filter(m => m.tipo === 'salida').slice().sort((a, b) => (a.fecha + a.folio) < (b.fecha + b.folio) ? 1 : -1);
+  W.innerHTML = `<div class="row" style="margin-bottom:10px"><div class="xs">Salidas de material del almacén: contra requisa o directas (sin requisa).</div><span class="sp"></span><a class="btn" href="#almacen/entregar">Entregar contra requisa</a>${can.almacen() ? `<a class="btn p" href="#almacen/salidas/nueva">${ic('plus', 18)} Nueva salida sin requisa</a>` : ''}</div>
+    <div class="card" style="padding:0">${L.length ? `<div class="list">${L.map(m => { const r = byId('requisiciones', m.req_id); const n = S.d.mov_items.filter(i => i.mov_id === m.id).length; return `<div class="it" onclick="location.hash='almacen/movimientos/${m.id}'"><span class="ib">${ic('box')}</span><div class="grow"><div class="t1">${esc(m.folio)} · ${fFecha(m.fecha)} ${r ? `<span class="tag">${esc(r.folio)}</span>` : '<span class="tag warn">Sin requisa</span>'}</div><div class="xs">${esc([m.empresa, m.persona, m.destino].filter(Boolean).join(' · '))} · ${n} material${n === 1 ? '' : 'es'}</div></div></div>`; }).join('')}</div>` : '<div class="empty">Todavía no hay salidas.</div>'}</div>`;
+}
+
+// ----- Inventario inicial: importar de Excel -----
+async function importarInventarioInicial(file, L) {
+  const sheets = await XLSXLite.read(await file.arrayBuffer());
+  const nh = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  let hoja = null, hr = -1, ci = {};
+  for (const sh of sheets) { for (let r = 0; r < Math.min(20, sh.rows.length); r++) { const h = (sh.rows[r] || []).map(nh); const cant = h.findIndex(x => x.startsWith('cant') || x === 'existencia' || x === 'conteo'); if (cant >= 0) { hoja = sh; hr = r; ci = { cant, clave: h.findIndex(x => ['clave', 'codigo', 'cod', 'sku'].includes(x)), desc: h.findIndex(x => x.startsWith('descrip') || x === 'material' || x === 'concepto'), uni: h.findIndex(x => x.startsWith('unid') || x === 'um') }; break; } } if (hoja) break; }
+  if (!hoja) throw new Error('No encontré la columna CANTIDAD');
+  const porClave = {}, porDesc = {}; S.d.insumos.forEach(i => { if (i.clave) porClave[nh(i.clave)] = i; porDesc[nh(i.descripcion)] = i; });
+  let ok = 0; const nuevos = [];
+  hoja.rows.slice(hr + 1).forEach(r => { const q = num(r[ci.cant]); if (!(q > 0)) return; const cl = ci.clave >= 0 ? r[ci.clave] : '', ds = ci.desc >= 0 ? String(r[ci.desc] || '').trim() : '';
+    const ins = (cl && porClave[nh(cl)]) || (ds && porDesc[nh(ds)]);
+    if (ins) { const ya = L.find(l => l.insumo_id === ins.id); if (ya) ya.cantidad = num(ya.cantidad) + q; else L.push({ insumo_id: ins.id, descripcion: ins.descripcion, unidad: ins.unidad, cantidad: q }); ok++; }
+    else if (ds || cl) nuevos.push({ clave: String(cl || ''), descripcion: (ds || String(cl)).toUpperCase(), unidad: String(ci.uni >= 0 ? r[ci.uni] || 'PZA' : 'PZA').toUpperCase(), cantidad: q }); });
+  return { ok, nuevos };
+}
+function formatoInventarioInicial() {
+  const ids = new Set((S.d.presupuesto || []).map(p => p.insumo_id).filter(Boolean));
+  const L = (ids.size ? S.d.insumos.filter(i => ids.has(i.id)) : []).slice(0, 3000);
+  exportar('Formato inventario inicial ' + (S.obra.contrato || S.obra.clave), [{ name: 'INVENTARIO INICIAL', rows: [['CLAVE', 'DESCRIPCIÓN', 'UNIDAD', 'CANTIDAD']].concat(L.map(i => [i.clave || '', i.descripcion, i.unidad, ''])), widths: [16, 60, 10, 12] }]);
 }
 
 // ===== MÁS (celular) =====
@@ -2573,10 +2809,10 @@ async function crearEjemplos() {
   const asis = [], hes = []; const hoyD = hoyISO();
   for (let n = 13; n >= 0; n--) { const f = sumDias(hoyD, -n); if (new Date(f + 'T12:00:00').getDay() === 0) continue;
     TR.forEach((t, k) => { if (t.estatus === 'baja') return; const r = Math.abs(rnd(k * 31 + n)); if (r < 0.07) return; const noc = t.horario === 'nocturno';
-      const ent = new Date(f + (noc ? 'T18:0' : 'T07:5') + Math.floor(r * 9) + ':00'); const sal = new Date((noc ? sumDias(f, 1) : f) + (noc ? 'T08:0' : (r > 0.8 ? 'T20:1' : 'T18:0')) + Math.floor(r * 9) + ':00');
+      const ent = new Date(f + (noc ? 'T18:0' : (k % 7 === 3 ? 'T09:0' : 'T07:5')) + Math.floor(r * 9) + ':00'); const sal = new Date((noc ? sumDias(f, 1) : f) + (noc ? 'T08:0' : (r > 0.8 ? 'T20:1' : 'T18:0')) + Math.floor(r * 9) + ':00');
       const inc = r > 0.07 && r < 0.11; if (n === 0) { asis.push({ obra_id: o.id, trabajador_id: t.id, fecha: f, entrada: ent.toISOString(), origen: 'qr', registrado_por: P('checador').id }); return; }
       asis.push({ obra_id: o.id, trabajador_id: t.id, fecha: f, entrada: ent.toISOString(), salida: inc ? null : sal.toISOString(), origen: 'qr', registrado_por: P('checador').id });
-      if (r > 0.8 && !inc && !noc) hes.push({ obra_id: o.id, trabajador_id: t.id, fecha: f, horas: 2, motivo: 'COLADO / ENTREGA URGENTE', estado: n > 3 ? 'autorizada' : 'capturada', sin_asistencia: false, capturo: P('supervisor').id, autorizo: n > 3 ? P('residente').id : null }); }); }
+      if ((r > 0.8 || k % 14 === 3) && !inc && !noc) hes.push({ obra_id: o.id, trabajador_id: t.id, fecha: f, horas: 2, motivo: 'COLADO / ENTREGA URGENTE', estado: n > 3 ? 'autorizada' : 'capturada', sin_asistencia: false, capturo: P('supervisor').id, autorizo: n > 3 ? P('residente').id : null }); }); }
   await DB.insert('asistencias', asis);
   const sinA = TR.find((t, k) => k > 3 && t.estatus !== 'baja' && !asis.some(a => a.trabajador_id === t.id && a.fecha === sumDias(hoyD, -2)));
   if (sinA) hes.push({ obra_id: o.id, trabajador_id: sinA.id, fecha: sumDias(hoyD, -2), horas: 3, motivo: 'CAPTURADA SIN ASISTENCIA (EJEMPLO)', estado: 'capturada', sin_asistencia: true, capturo: P('supervisor').id });

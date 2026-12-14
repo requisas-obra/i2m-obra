@@ -232,6 +232,11 @@ table.cc td input.i{min-width:110px;padding:8px 10px}table.cc th input.i{min-wid
 input.best{border-color:var(--ok)!important;background:var(--ok-l)!important;font-weight:800}.okc{color:var(--ok)}
 .hp{margin-top:6px;color:var(--info)}
 .cap-b{display:grid;gap:16px}.cb .row{margin-bottom:6px}.bar.big{height:12px}
+/* Documentos del trabajador */
+.docs-t{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.dt{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.dt-img{width:100%;aspect-ratio:4/3;border:1px dashed var(--line);border-radius:10px;background:var(--bg2,#f6f6f7);display:grid;place-items:center;overflow:hidden;cursor:pointer;color:var(--ink3)}
+.dt-img img{width:100%;height:100%;object-fit:cover}
+@media (max-width:560px){.docs-t{grid-template-columns:1fr 1fr}}
 /* RH */
 .scan-v{position:relative;aspect-ratio:4/3;background:#15161a;border-radius:14px;overflow:hidden;display:grid;place-items:center}
 .scan-v video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -246,6 +251,9 @@ input.best{border-color:var(--ok)!important;background:var(--ok-l)!important;fon
 table.sem td.c,table.nom td.c,table.sem th.c,table.nom th.c{text-align:center;padding:6px 4px}
 table.sem td.nm,table.nom td.nm{min-width:200px}
 .ac{width:64px;min-height:40px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:11.5px;line-height:1.3;cursor:pointer;color:var(--ink2);font-variant-numeric:tabular-nums}
+.ac.tarde{box-shadow:inset 0 0 0 2px var(--bad);color:var(--bad)}
+table.nom td.dt{box-shadow:inset 0 -3px 0 var(--bad)}table.nom td i{font-style:normal;font-size:9px;margin-left:1px}
+tr.xwarn td{background:var(--warn-l)}
 .ac.ok{background:var(--ok-l);border-color:#bfe6d2;color:#0f5a3b}.ac.inc{background:var(--warn-l);border-color:#f3dcae;color:#7a4a00}
 table.nom td.d1{background:var(--ok-l);font-weight:700}table.nom td.dh{background:var(--warn-l)}table.nom sup{color:var(--info);font-weight:800;margin-left:2px}
 .d14{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.dd{border:1px solid var(--line);border-radius:8px;text-align:center;padding:4px 2px}.dd small{display:block;font-size:10px;color:var(--ink3)}.dd.ok{background:var(--ok-l)}.dd.inc{background:var(--warn-l)}.dd i{display:block;font-style:normal;font-size:10px;color:var(--info);font-weight:800}
