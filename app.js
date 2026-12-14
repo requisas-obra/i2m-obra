@@ -85,6 +85,7 @@ const ICONS = {
   chat: '<path d="M4 18.5 5.3 15A8 8 0 1 1 9 19l-5-.5Z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
   report: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M16 11v4M8 18.5h2M12 18.5h4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   badge: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 18a4.5 4.5 0 0 1 9 0"/>',
   plusclock: '<circle cx="11" cy="13" r="8"/><path d="M11 9v4l2 1.5M18 3v5M15.5 5.5h5"/>',
@@ -138,16 +139,19 @@ const PERMS = [
   ['nomina_mex', 'Nómina de mexicanos', 'Nómina MEX'],
   ['ver_cuentas', 'Ver cuentas bancarias', 'Cuentas'],
   ['ver_documentos', 'Ver fotos de documentos de identidad', 'Documentos'],
+  ['ver_estimaciones', 'Ver estimaciones y costos', 'Ver estim.'],
+  ['hacer_estimaciones', 'Hacer estimaciones (catálogo, generadores, fotos)', 'Hacer estim.'],
+  ['autorizar_estimaciones', 'Autorizar / cancelar estimaciones', 'Autorizar estim.'],
 ];
 const RH_ALL = ['ver_personal', 'editar_personal', 'importar_integra', 'checar_asistencia', 'corregir_asistencia', 'capturar_he', 'autorizar_he', 'ver_nomina', 'cerrar_nomina', 'ver_sueldos', 'cerrar_semana', 'nomina_mex', 'ver_cuentas', 'ver_documentos'];
 const BASE = {
   director: PERMS.map(p => p[0]),
-  gerente: ['ver_explosion', 'ver_precios', 'crear_requisa', 'ver_todas_requisas', 'especificar', 'autorizar_requisa', 'ver_oc', 'crear_oc', 'autorizar_oc', 'almacen', 'ver_balance', 'ver_reportes', 'editar_catalogo', 'cargar_presupuesto', 'ver_personal', 'autorizar_he', 'ver_nomina'],
-  residente: ['ver_explosion', 'crear_requisa', 'ver_personal', 'capturar_he', 'autorizar_he'],
+  gerente: ['ver_explosion', 'ver_precios', 'crear_requisa', 'ver_todas_requisas', 'especificar', 'autorizar_requisa', 'ver_oc', 'crear_oc', 'autorizar_oc', 'almacen', 'ver_balance', 'ver_reportes', 'editar_catalogo', 'cargar_presupuesto', 'ver_personal', 'autorizar_he', 'ver_nomina', 'ver_estimaciones', 'hacer_estimaciones', 'autorizar_estimaciones'],
+  residente: ['ver_explosion', 'crear_requisa', 'ver_personal', 'capturar_he', 'autorizar_he', 'ver_estimaciones', 'hacer_estimaciones'],
   supervisor: ['ver_explosion', 'crear_requisa', 'ver_personal', 'capturar_he'],
   rh: RH_ALL,
   checador: ['checar_asistencia'],
-  tecnico: ['ver_explosion', 'crear_requisa', 'ver_todas_requisas', 'especificar', 'ver_balance', 'ver_reportes', 'editar_catalogo'],
+  tecnico: ['ver_explosion', 'crear_requisa', 'ver_todas_requisas', 'especificar', 'ver_balance', 'ver_reportes', 'editar_catalogo', 'ver_estimaciones'],
   compras: ['ver_explosion', 'ver_precios', 'ver_todas_requisas', 'especificar', 'ver_oc', 'crear_oc', 'almacen', 'ver_balance', 'ver_reportes', 'editar_catalogo'],
   almacen_encargado: ['ver_explosion', 'ver_precios', 'ver_todas_requisas', 'especificar', 'ver_oc', 'crear_oc', 'almacen', 'ver_balance', 'ver_reportes', 'editar_catalogo'],
   almacen_recepcion: ['ver_todas_requisas', 'ver_oc', 'almacen', 'ver_reportes'],
@@ -161,6 +165,7 @@ const MODS = {
   almacen:   { t: 'Almacén', ic: 'box' },
   explosion: { t: 'Explosión de insumos', tc: 'Explosión', ic: 'layers' },
   balance:   { t: 'Balance vs presupuesto', tc: 'Balance', ic: 'chart' },
+  estimaciones: { t: 'Estimaciones y costos', tc: 'Estimaciones', ic: 'calc' },
   reportes:  { t: 'Reportes', ic: 'report' },
   catalogo:  { t: 'Catálogo de insumos', tc: 'Catálogo', ic: 'book' },
   usuarios:  { t: 'Usuarios y permisos', tc: 'Usuarios', ic: 'users' },
@@ -177,6 +182,7 @@ function misModulos() {
   if (perm('almacen')) m.push('almacen');
   if (perm('ver_explosion') || perm('cargar_presupuesto')) m.push('explosion');
   if (perm('ver_balance')) m.push('balance');
+  if (perm('ver_estimaciones') || perm('hacer_estimaciones') || perm('autorizar_estimaciones')) m.push('estimaciones');
   if (perm('ver_reportes')) m.push('reportes');
   if (perm('editar_catalogo') || perm('ver_explosion')) m.push('catalogo');
   if (perm('ver_personal') || perm('importar_integra')) m.push('personal');
@@ -207,7 +213,7 @@ const can = {
 // ---------------------------------------------------------------------
 // Capa de datos
 // ---------------------------------------------------------------------
-const TABLAS = ['obras', 'perfiles', 'insumos', 'presupuesto', 'requisiciones', 'req_items', 'ordenes_compra', 'oc_items', 'movimientos', 'mov_items', 'bitacora', 'proveedores', 'cotizaciones', 'minimos', 'adjuntos', 'trabajadores', 'trabajadores_priv', 'importaciones_integra', 'asistencias', 'horas_extras', 'nominas', 'trabajadores_banco', 'cierres_semana', 'nomina_ajustes', 'trabajador_docs'];
+const TABLAS = ['obras', 'perfiles', 'insumos', 'presupuesto', 'requisiciones', 'req_items', 'ordenes_compra', 'oc_items', 'movimientos', 'mov_items', 'bitacora', 'proveedores', 'cotizaciones', 'minimos', 'adjuntos', 'trabajadores', 'trabajadores_priv', 'importaciones_integra', 'asistencias', 'horas_extras', 'nominas', 'trabajadores_banco', 'cierres_semana', 'nomina_ajustes', 'trabajador_docs', 'contrato_conceptos', 'estimaciones', 'est_items', 'contrato_config'];
 
 class DemoStore {
   constructor() { this.key = 'i2m_demo_v9'; this.mem = null; }
@@ -264,6 +270,7 @@ class DemoStore {
       proveedores: (m.proveedores || []).slice(), cotizaciones: (m.cotizaciones || []).filter(o), minimos: (m.minimos || []).filter(o), adjuntos: (m.adjuntos || []).filter(o),
       trabajadores: (m.trabajadores || []).slice(), trab_priv: (m.trabajadores_priv || []).slice(), importaciones: (m.importaciones_integra || []).slice(), nominas: (m.nominas || []).filter(o), trab_banco: (m.trabajadores_banco || []).slice(), cierres: (m.cierres_semana || []).filter(o), ajustes: (m.nomina_ajustes || []).filter(o), trab_docs: (m.trabajador_docs || []).slice(),
       asistencias: (m.asistencias || []).filter(x => o(x) && x.fecha >= RH_DESDE()), horas_extras: (m.horas_extras || []).filter(x => o(x) && x.fecha >= RH_DESDE()),
+      conceptos: (m.contrato_conceptos || []).filter(o), estimaciones: (m.estimaciones || []).filter(o), est_items: (m.est_items || []).filter(o), contrato_config: (m.contrato_config || []).filter(o),
       traspasos_in: m.movimientos.filter(x => x.obra_destino_id === obraId), traspasos_in_items: m.mov_items.filter(x => m.movimientos.some(y => y.id === x.mov_id && y.obra_destino_id === obraId)),
     };
   }
@@ -366,7 +373,10 @@ class SupaStore {
       obraId ? this._all(`nomina_ajustes?select=*&${o}`).catch(() => []) : [],
       this._all('trabajador_docs?select=*').catch(() => []),
     ]);
-    return { obras, perfiles, insumos, presupuesto, requisiciones, req_items, ordenes_compra, oc_items, movimientos, mov_items, bitacora: (bitacora || []).reverse(), proveedores, cotizaciones, minimos, adjuntos, traspasos_in, traspasos_in_items, trabajadores, trab_priv, importaciones, nominas, asistencias, horas_extras, trab_banco, cierres, ajustes, trab_docs };
+    const [conceptos, estimaciones, est_items, contrato_config] = obraId ? await Promise.all([
+      this._all(`contrato_conceptos?select=*&${o}&order=orden`).catch(() => []), this._all(`estimaciones?select=*&${o}&order=numero`).catch(() => []),
+      this._all(`est_items?select=*&${o}`).catch(() => []), this._all(`contrato_config?select=*&${o}`).catch(() => [])]) : [[], [], [], []];
+    return { conceptos, estimaciones, est_items, contrato_config, obras, perfiles, insumos, presupuesto, requisiciones, req_items, ordenes_compra, oc_items, movimientos, mov_items, bitacora: (bitacora || []).reverse(), proveedores, cotizaciones, minimos, adjuntos, traspasos_in, traspasos_in_items, trabajadores, trab_priv, importaciones, nominas, asistencias, horas_extras, trab_banco, cierres, ajustes, trab_docs };
   }
   async insert(t, rows) {
     const out = [];
@@ -817,12 +827,48 @@ function verInsumo(id) {
 }
 
 // ----- Importar presupuesto desde Excel -----
+// Formato de presupuesto del cliente (Palace): encabezados PEP | PARTIDA | U. M. | CANT. | P.U. | IMPORTE.
+// Secciones con PEP entero (1 SUMINISTRO…, 2 MANO DE OBRA…): solo se carga lo que es SUMINISTRO (material).
+// PEP decimal (1.1 IHS) = especialidad; renglón con clave y sin unidad (H227 CASINO N2) = área; texto sin clave ni unidad = sistema.
+function analizarPresupuestoPEP(sh, hr, c) {
+  const out = [], descs = {}; let sec = '', esp = '', area = '', sub = '', sinClave = 0, secciones = new Set();
+  const limpia = d => String(d ?? '').replace(/\s+/g, ' ').trim();
+  const base = d => limpia(d).split(/\s+incluye\s*:?/i)[0].trim();
+  const llave = d => base(d).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9/]+/g, ' ').trim();
+  const COL = ['AZUL', 'ROJO', 'BLANCO', 'NEGRO', 'VERDE', 'AMARILLO', 'NARANJA', 'GRIS', 'CALIENTE', 'FRIA'];
+  const colores = k => COL.filter(x => k.includes(x)).join();
+  const parecido = (a, b) => { const A = new Set(a.split(' ')), B = new Set(b.split(' ')); let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return A.size + B.size ? 2 * n / (A.size + B.size) : 1; };
+  for (let r = hr + 1; r < sh.rows.length; r++) {
+    const x = sh.rows[r] || []; const pep = x[c.cod], par = limpia(x[c.des]), um = String(x[c.uni] ?? '').trim().toUpperCase(), cant = x[c.can];
+    const pepS = String(pep ?? '').trim();
+    if (!pepS && !par) continue;
+    if (/^\d+$/.test(pepS) && !um) { sec = par.toUpperCase(); secciones.add(par); esp = area = sub = ''; continue; }
+    if (!/SUMINISTRO/.test(sec)) continue;
+    if (/^\d+\.\d+$/.test(pepS) && !um) { esp = par.toUpperCase(); area = sub = ''; continue; }
+    if (!um) { if (pepS) { area = par.toUpperCase(); sub = ''; } else if (par) sub = par.toUpperCase(); continue; }
+    const cn = typeof cant === 'number' ? cant : parseFloat(String(cant ?? '').replace(/[$,\s]/g, '')); if (!isFinite(cn)) continue;   // encabezados repetidos, renglones sin cantidad
+    let clave = pepS || ('SIN-CLAVE-' + String(++sinClave).padStart(2, '0'));
+    const k = llave(par), lista = descs[clave] || (descs[clave] = []);
+    let idx = lista.findIndex(v => colores(v) === colores(k) && parecido(v, k) >= 0.75);
+    if (idx < 0) { lista.push(k); idx = lista.length - 1; }
+    if (idx > 0) clave += '-' + (idx + 1);                                 // misma clave pero otro material (ej. PEX azul / rojo / blanco)
+    const pre = c.pre >= 0 ? num(x[c.pre]) : 0;
+    const cap = [esp, area, sub].filter(Boolean).join(' › ');
+    out.push({ clave, larga: base(par), descripcion: generica(base(par)) || base(par).slice(0, 140), unidad: um, cantidad: r4(cn), costo_unitario: r4(pre), capitulo: cap, familia: esp || cap });
+  }
+  return { hoja: sh.name, filaEncabezado: hr + 1, caps: 0, rows: out, nota: 'Formato PEP / PARTIDA: se cargó solo la parte de SUMINISTRO' + (secciones.size > 1 ? ' (no se cargó: ' + [...secciones].filter(s => !/SUMINISTRO/i.test(s)).join(', ') + ')' : '') + '. Los conceptos "INC" van con precio 0' + (sinClave ? '; ' + sinClave + ' renglones sin clave quedaron como SIN-CLAVE-01…' : '') + '.' };
+}
 function analizarPresupuesto(sheets) {
   const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const pick = (row, keys) => row.findIndex(c => keys.some(k => norm(c).startsWith(k)));
   for (const sh of sheets) {
     for (let hr = 0; hr < Math.min(60, sh.rows.length); hr++) {
       const row = sh.rows[hr] || [];
+      const pPep = row.findIndex(c => norm(c) === 'pep'), pPar = row.findIndex(c => norm(c) === 'partida');
+      if (pPep >= 0 && pPar >= 0) {
+        const c = { cod: pPep, des: pPar, uni: pick(row, ['unid', 'um', 'udm']), can: pick(row, ['cant']), pre: row.findIndex(c => ['pu', 'precio', 'preciounitario', 'costounitario'].includes(norm(c))) };
+        if (c.uni >= 0 && c.can >= 0) { const A = analizarPresupuestoPEP(sh, hr, c); if (A.rows.length) return A; }
+      }
       const cCod = pick(row, ['codigo', 'clave', 'idmat', 'id', 'cod']);
       const cDes = pick(row, ['descripcion', 'concepto', 'insumo', 'material']);
       const cUni = pick(row, ['unid', 'um', 'udm']);
@@ -830,25 +876,33 @@ function analizarPresupuesto(sheets) {
       const cPre = pick(row, ['precio', 'costo', 'pu', 'punit', 'costounitario', 'valorunitario']);
       const cCap = pick(row, ['capitulo', 'frente', 'familia', 'especialidad']);
       if (cCod < 0 || cDes < 0 || cUni < 0 || cCan < 0) continue;
-      const out = [], stack = []; let caps = 0;
+      const out = [], stack = []; let caps = 0, saltar = false, saltados = 0; const gruposSalt = new Set();
+      const hCod = norm(row[cCod]), hDes = norm(row[cDes]);
+      const NO_MAT = /^(MANO DE OBRA|HERRAMIENTA|EQUIPO|MAQUINARIA|AUXILIAR|BASICO|BÁSICO|SUBCONTRATO)/i;
       for (let r = hr + 1; r < sh.rows.length; r++) {
         const x = sh.rows[r] || []; const code = String(x[cCod] ?? '').trim(); const desc = String(x[cDes] ?? '').replace(/\s+/g, ' ').trim();
         if (!code && !desc) continue;
+        if (norm(code) === hCod && norm(desc) === hDes) continue;            // encabezado repetido en cada página (Opus)
         const uni = String(x[cUni] ?? '').trim().toUpperCase(); const cant = x[cCan]; const pre = cPre >= 0 ? x[cPre] : 0;
         const esCap = /^CAP/i.test(code) || (!uni && (cant === null || cant === undefined || cant === ''));
         if (esCap) {
+          const nomCap = (desc || code).toUpperCase();
+          if (NO_MAT.test(nomCap)) { saltar = true; gruposSalt.add(desc || code); continue; }   // explosión de Opus: solo materiales
+          if (/^MATERIAL/.test(nomCap)) { saltar = false; continue; }
           const suf = code.replace(/^CAP[_\-\s]*/i, '');
           const lvl = /^[A-Z]$/i.test(suf) ? 0 : (suf ? suf.split('.').length : stack.length);
           while (stack.length && stack[stack.length - 1].lvl >= lvl) stack.pop();
           stack.push({ lvl, nombre: desc || code, mult: typeof cant === 'number' && cant > 0 ? cant : 1 }); caps++;
           continue;
         }
-        if (!code || typeof num(cant) !== 'number') continue;
+        const cantN = typeof cant === 'number' ? cant : parseFloat(String(cant ?? '').replace(/[$,\s]/g, ''));
+        if (!code || !isFinite(cantN)) continue;
+        if (saltar) { saltados++; continue; }
         if (cCap >= 0 && String(x[cCap] ?? '').trim()) { stack.length = 0; stack.push({ lvl: 0, nombre: String(x[cCap]).trim().toUpperCase(), mult: 1 }); }
         const mult = stack.reduce((a, s) => a * s.mult, 1);
         out.push({ clave: code, larga: desc, descripcion: generica(desc) || desc.slice(0, 140), unidad: uni, cantidad: r4(num(cant) * mult), costo_unitario: r4(num(pre)), capitulo: stack.filter(s => s.lvl > 0 || stack.length === 1).map(s => s.nombre).join(' › '), familia: stack.length ? stack[0].nombre : '' });
       }
-      if (out.length) return { hoja: sh.name, filaEncabezado: hr + 1, caps, rows: out };
+      if (out.length) return { hoja: sh.name, filaEncabezado: hr + 1, caps, rows: out, nota: saltados ? `Se cargaron solo los MATERIALES: se dejaron fuera ${saltados} insumos de ${[...gruposSalt].join(', ')}.` : '' };
     }
   }
   throw new Error('No encontré las columnas. El Excel debe tener encabezados como: Código / Descripción / Unidad / Cantidad / Precio (o Costo).');
@@ -869,16 +923,17 @@ function descargarFormato() {
 function vistaImportar(V) {
   if (!can.importar()) { V.innerHTML = '<div class="alert bad">Solo director o gerente cargan el presupuesto.</div>'; return; }
   V.innerHTML = `<div class="card"><h2>Cargar presupuesto / explosión de insumos desde Excel</h2>
-    <div class="sm" style="margin-bottom:12px">Sube el Excel exportado de Opus o tu catálogo de conceptos. Debe tener columnas de <b>Código</b>, <b>Descripción</b>, <b>Unidad</b>, <b>Cantidad</b> y <b>Precio o Costo unitario</b>. Los capítulos (renglones sin unidad o con código CAP_) se usan para agrupar, y si un capítulo trae cantidad (por ejemplo "Departamento × 6") se multiplica.</div>
-    <div class="row"><input type="file" id="imF" accept=".xlsx" class="i" style="max-width:420px"><button class="btn" id="imT" type="button">${ic('down', 18)} Descargar formato de ejemplo</button></div><div id="imR" style="margin-top:12px"></div></div>`;
+    <div class="sm" style="margin-bottom:12px">Sube la <b>Explosión de insumos</b> exportada de Opus (Reportes › Explosión de insumos › Excel; se cargan solo los materiales), el presupuesto del cliente (formato PEP / PARTIDA, también .xlsm) o tu propio catálogo. Debe tener columnas de <b>Código</b>, <b>Descripción</b>, <b>Unidad</b>, <b>Cantidad</b> y <b>Precio o Costo unitario</b>. Los capítulos (renglones sin unidad o con código CAP_) se usan para agrupar, y si un capítulo trae cantidad (por ejemplo "Departamento × 6") se multiplica.</div>
+    <div class="row"><input type="file" id="imF" accept=".xlsx,.xlsm,.xls" class="i" style="max-width:420px"><button class="btn" id="imT" type="button">${ic('down', 18)} Descargar formato de ejemplo</button></div><div id="imR" style="margin-top:12px"></div></div>`;
   $('#imT').onclick = descargarFormato;
   $('#imF').onchange = async e => {
     const f = e.target.files[0]; if (!f) return; $('#imR').innerHTML = '<div class="sm">Leyendo…</div>';
     try {
+      if (/\.xls$/i.test(f.name)) throw new Error('Ese archivo es .xls (Excel 97-2003). Ábrelo en Excel y guárdalo como "Libro de Excel (.xlsx)"; después súbelo.');
       const sheets = await XLSXLite.read(await f.arrayBuffer()); const A = analizarPresupuesto(sheets);
       const tot = A.rows.reduce((a, r) => a + r.cantidad * r.costo_unitario, 0);
       const claves = new Set(A.rows.map(r => r.clave)); const existen = [...claves].filter(c => S.d.insumos.some(i => i.clave === c)).length;
-      $('#imR').innerHTML = `<div class="alert ok">Hoja <b>${esc(A.hoja)}</b> · encabezados en la fila ${A.filaEncabezado} · ${A.rows.length} renglones · ${new Set(A.rows.map(r => r.capitulo)).size} capítulos · ${claves.size} insumos distintos (${existen} ya están en el catálogo) · total ${fMon(tot)}</div>
+      $('#imR').innerHTML = `<div class="alert ok">Hoja <b>${esc(A.hoja)}</b> · encabezados en la fila ${A.filaEncabezado} · ${A.rows.length} renglones · ${new Set(A.rows.map(r => r.capitulo)).size} capítulos · ${claves.size} insumos distintos (${existen} ya están en el catálogo) · total ${fMon(tot)}</div>${A.nota ? `<div class="alert info">${esc(A.nota)}</div>` : ''}
         <div class="tw" style="max-height:360px"><table class="t"><tr><th>Capítulo</th><th>Clave</th><th>Descripción genérica (sin marca)</th><th>Unidad</th><th class="n">Cantidad</th><th class="n">P.U.</th></tr>${A.rows.slice(0, 200).map(r => `<tr><td class="xs">${esc(r.capitulo)}</td><td class="mono">${esc(r.clave)}</td><td>${esc(r.descripcion)}</td><td>${esc(r.unidad)}</td><td class="n">${fCant(r.cantidad)}</td><td class="n">${fMon(r.costo_unitario)}</td></tr>`).join('')}</table></div>
         <div class="row" style="margin-top:12px"><label class="sm row" style="gap:6px"><input type="radio" name="imM" value="rep" checked> Reemplazar el presupuesto de <b>${esc(S.obra.nombre)}</b></label><label class="sm row" style="gap:6px"><input type="radio" name="imM" value="add"> Agregar a lo que ya tiene</label><span class="sp"></span><button class="btn p" id="imOk">Cargar ${A.rows.length} renglones</button></div>`;
       $('#imOk').onclick = async ev => {
@@ -1768,7 +1823,7 @@ VIEWS.balance = (V, sub) => {
 };
 
 // ===== USUARIOS Y PERMISOS =====
-const PERM_TABLA = ['crear_requisa', 'ver_todas_requisas', 'autorizar_requisa', 'ver_oc', 'crear_oc', 'autorizar_oc', 'autorizar_oc_excedida', 'almacen', 'ver_explosion', 'ver_precios', 'ver_balance', 'ver_reportes', 'ver_personal', 'checar_asistencia', 'corregir_asistencia', 'capturar_he', 'autorizar_he', 'ver_nomina', 'cerrar_nomina', 'ver_sueldos', 'cerrar_semana', 'nomina_mex', 'ver_cuentas', 'ver_documentos', 'importar_integra', 'admin_usuarios'];
+const PERM_TABLA = ['crear_requisa', 'ver_todas_requisas', 'autorizar_requisa', 'ver_oc', 'crear_oc', 'autorizar_oc', 'autorizar_oc_excedida', 'almacen', 'ver_explosion', 'ver_precios', 'ver_balance', 'ver_reportes', 'ver_personal', 'checar_asistencia', 'corregir_asistencia', 'capturar_he', 'autorizar_he', 'ver_nomina', 'cerrar_nomina', 'ver_sueldos', 'cerrar_semana', 'nomina_mex', 'ver_cuentas', 'ver_documentos', 'importar_integra', 'ver_estimaciones', 'hacer_estimaciones', 'autorizar_estimaciones', 'admin_usuarios'];
 VIEWS.usuarios = (V, sub) => {
   if (!can.admin()) { V.innerHTML = '<div class="alert bad">Sin permiso.</div>'; return; }
   const tab = sub === 'obras' ? 'obras' : 'personas';
@@ -2746,6 +2801,541 @@ function formatoInventarioInicial() {
 }
 
 // ===== MÁS (celular) =====
+// =====================================================================
+// ESTIMACIONES (cobro al cliente) · CATÁLOGO DEL CONTRATO · COSTOS
+// Formato basado en la estimación de Palace (carátula CD-COAF-CEO-01,
+// resumen CD-COAF-REO-01, números generadores, croquis y reporte fotográfico)
+// =====================================================================
+const EST_EST = { borrador: ['Borrador', ''], revision: ['En revisión', 'info'], autorizada: ['Autorizada', 'ok'], facturada: ['Facturada', 'warn'], pagada: ['Pagada', 'ok'], cancelada: ['Cancelada', 'bad'] };
+const EST_TIPOS = ['ORDINARIA', 'ADICIONAL', 'EXTRAORDINARIA'];
+const CONC_TIPOS = ['ORDINARIO', 'ADICIONAL', 'EXTRAORDINARIO'];
+const tipoConc = t => ({ ORDINARIA: 'ORDINARIO', ADICIONAL: 'ADICIONAL', EXTRAORDINARIA: 'EXTRAORDINARIO' })[t] || 'ORDINARIO';
+const CFG_EST_DEF = { contratista: 'I2M INGENIERÍA E INSTALACIONES MECÁNICAS', razon_social: '', proyecto: '', obra_nombre: '', oc: '', modificacion: 0, anticipo_pct: 0, anticipo_mod_pct: 0, anticipo_adic_pct: 0, fondo_pct: 5, retencion_pct: 0, impuesto_pct: 1.8, ret_imp_pct: 0, moneda: '',
+  firmas: { contratista: '', contratista_cargo: 'GERENTE DE OBRA', gerente_obra: '', direccion: '', control: '', contraloria: '', gerencia: '' } };
+function cfgEst() {
+  const r = (S.d.contrato_config || []).find(x => x.obra_id === S.obra.id); const d = (r && r.datos) || {};
+  return { ...CFG_EST_DEF, ...d, firmas: { ...CFG_EST_DEF.firmas, ...(d.firmas || {}) }, moneda: d.moneda || S.obra.moneda || 'USD', oc: d.oc || S.obra.contrato || '', razon_social: d.razon_social || S.obra.cliente || '', proyecto: d.proyecto || S.obra.proyecto || '', obra_nombre: d.obra_nombre || S.obra.nombre || '' };
+}
+const conceptosObra = () => (S.d.conceptos || []).filter(c => c.obra_id === S.obra.id).sort((a, b) => num(a.orden) - num(b.orden));
+const estimsObra = () => (S.d.estimaciones || []).filter(e => e.obra_id === S.obra.id).sort((a, b) => num(a.numero) - num(b.numero));
+const estItems = id => (S.d.est_items || []).filter(i => i.estimacion_id === id);
+const estVig = e => e.estado !== 'cancelada';
+const fMonE = n => { const cur = cfgEst().moneda || 'USD'; try { return num(n).toLocaleString('es-MX', { style: 'currency', currency: cur, minimumFractionDigits: 2 }); } catch (e) { return '$' + num(n).toFixed(2); } };
+const pct1 = v => (num(v) * 100).toFixed(1).replace(/\.0$/, '') + '%';
+
+function totalesContrato() {
+  const cfg = cfgEst(), t = { ORDINARIO: 0, ADICIONAL: 0, EXTRAORDINARIO: 0 };
+  conceptosObra().forEach(c => { const k = c.tipo || 'ORDINARIO'; t[k] = (t[k] || 0) + num(c.cantidad) * num(c.pu); });
+  const inicial = t.ORDINARIO, mod = num(cfg.modificacion), adic = t.ADICIONAL, extra = t.EXTRAORDINARIO;
+  const antI = inicial * num(cfg.anticipo_pct) / 100, antM = mod * num(cfg.anticipo_mod_pct) / 100, antA = adic * num(cfg.anticipo_adic_pct) / 100;
+  return { inicial, mod, adic, extra, total: inicial + mod + adic + extra, antI, antM, antA, anticipo: antI + antM + antA };
+}
+// Importes de UNA estimación
+function importesEst(e) {
+  const pu = {}; conceptosObra().forEach(c => pu[c.id] = num(c.pu));
+  const monto = estItems(e.id).reduce((s, i) => s + num(i.cantidad) * (pu[i.concepto_id] || 0), 0);
+  const amort = monto * num(e.anticipo_pct) / 100, fondo = monto * num(e.fondo_pct) / 100, ret = monto * num(e.retencion_pct) / 100, cargos = num(e.cargos);
+  const neto = monto - amort - fondo - ret - cargos, imp = monto * num(e.impuesto_pct) / 100, retImp = imp * num(e.ret_imp_pct) / 100;
+  return { monto, amort, fondo, ret, cargos, neto, imp, retImp, total: neto + imp - retImp };
+}
+const sumImp = L => L.reduce((a, x) => { const r = importesEst(x); Object.keys(r).forEach(k => a[k] = (a[k] || 0) + r[k]); return a; }, { monto: 0, amort: 0, fondo: 0, ret: 0, cargos: 0, neto: 0, imp: 0, retImp: 0, total: 0 });
+// Avance por concepto en una estimación (acumulado anterior, esta, acumulado actual, por estimar)
+function avanceEst(e) {
+  const prev = new Set(estimsObra().filter(x => estVig(x) && num(x.numero) < num(e.numero)).map(x => x.id));
+  const ant = {}, esta = {}, item = {};
+  (S.d.est_items || []).forEach(i => { if (prev.has(i.estimacion_id)) ant[i.concepto_id] = (ant[i.concepto_id] || 0) + num(i.cantidad); else if (i.estimacion_id === e.id) { esta[i.concepto_id] = (esta[i.concepto_id] || 0) + num(i.cantidad); item[i.concepto_id] = i; } });
+  return conceptosObra().map(c => { const pu = num(c.pu), q = num(c.cantidad), a = ant[c.id] || 0, h = esta[c.id] || 0, t = a + h;
+    return { c, pu, q, imp: q * pu, a, ia: a * pu, h, ih: h * pu, t, it: t * pu, pe: q - t, ipe: (q - t) * pu, av: q ? t / q : (t ? 1 : 0), exc: t > q + EPS, item: item[c.id] }; });
+}
+function estadoCuenta(e) {
+  const T = totalesContrato(), prev = estimsObra().filter(x => estVig(x) && num(x.numero) < num(e.numero));
+  const A = sumImp(prev), H = importesEst(e), keys = ['monto', 'amort', 'fondo', 'ret', 'cargos', 'neto', 'imp', 'retImp', 'total'];
+  const act = {}; keys.forEach(k => act[k] = A[k] + H[k]);
+  const base = e.tipo === 'ADICIONAL' ? T.adic : e.tipo === 'EXTRAORDINARIA' ? T.extra : T.inicial + T.mod;
+  return { T, A, H, act, porEstimar: base - act.monto, pctPorEstimar: base ? (base - act.monto) / base : 0, antPorAmort: T.anticipo - act.amort, base };
+}
+const semanaDe = f => { try { return semanaISO(f).semana; } catch (e) { return ''; } };
+
+VIEWS.estimaciones = (V, sub) => {
+  let tab = sub || '', id = null;
+  if (tab.startsWith('e:')) { id = tab.slice(2); tab = ''; }
+  const T = [['', 'Estimaciones'], ['catalogo', 'Catálogo del contrato']].concat(can.money() ? [['costos', 'Costos de la obra']] : []).concat([['datos', 'Datos del contrato']]);
+  V.innerHTML = `<div class="tabs">${T.map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" onclick="location.hash='estimaciones${k ? '/' + k : ''}'">${t}</button>`).join('')}</div><div id="esV"></div>`;
+  const W = $('#esV');
+  if (id) return detalleEst(W, id);
+  ({ '': listaEst, catalogo: vistaConceptos, costos: vistaCostos, datos: vistaDatosContrato })[tab in { '': 1, catalogo: 1, costos: 1, datos: 1 } ? tab : ''](W);
+};
+
+// ----- Lista de estimaciones -----
+function listaEst(W) {
+  const L = estimsObra(), T = totalesContrato(), vig = L.filter(estVig), acum = sumImp(vig), cob = sumImp(L.filter(e => e.estado === 'pagada'));
+  const porCobrar = sumImp(L.filter(e => ['autorizada', 'facturada'].includes(e.estado)));
+  const hay = conceptosObra().length, puede = perm('hacer_estimaciones');
+  W.innerHTML = `<div class="grid g4" style="margin-bottom:12px">
+      <div class="kpi hero"><div class="l">Monto contratado</div><div class="v">${fMonE(T.total)}</div><div class="s">${hay} conceptos</div></div>
+      <div class="kpi"><div class="l">Estimado acumulado</div><div class="v">${fMonE(acum.monto)}</div><div class="s">${fPct(acum.monto, T.total)} del contrato</div></div>
+      <div class="kpi ${porCobrar.total > 0 ? 'warn' : ''}"><div class="l">Por cobrar (autorizado / facturado)</div><div class="v">${fMonE(porCobrar.total)}</div></div>
+      <div class="kpi"><div class="l">Cobrado</div><div class="v">${fMonE(cob.total)}</div><div class="s">Por estimar: ${fMonE(T.total - acum.monto)}</div></div></div>
+    ${!hay ? `<div class="alert info">Primero carga el <b>catálogo de conceptos del contrato</b> (los conceptos con su precio de venta al cliente) en la pestaña <a href="#estimaciones/catalogo">Catálogo del contrato</a>.</div>` : ''}
+    <div class="card"><h2>Estimaciones <span class="tag">${L.length}</span><span class="sp"></span>${puede && hay ? `<button class="btn p sm" id="esN">${ic('plus', 16)} Nueva estimación</button>` : ''}</h2>
+    ${L.length ? `<div class="tw"><table class="t"><tr><th>Nº</th><th>Tipo</th><th>Periodo</th><th>Fecha</th><th class="n">Monto</th><th class="n">Importe neto</th><th class="n">Total a cobrar</th><th>Estado</th></tr>
+      ${L.slice().reverse().map(e => { const r = importesEst(e); return `<tr class="click" onclick="location.hash='estimaciones/e:${e.id}'"><td><b>${esc(e.nombre || e.numero)}</b></td><td class="xs">${esc(e.tipo)}</td><td class="xs">${fFecha(e.periodo_ini)} al ${fFecha(e.periodo_fin)}</td><td>${fFecha(e.fecha)}</td><td class="n">${fMonE(r.monto)}</td><td class="n">${fMonE(r.neto)}</td><td class="n"><b>${fMonE(r.total)}</b></td><td>${tag(EST_EST, e.estado)}</td></tr>`; }).join('')}</table></div>`
+      : '<div class="empty sm">Todavía no hay estimaciones.</div>'}</div>`;
+  if ($('#esN')) $('#esN').onclick = nuevaEst;
+}
+async function nuevaEst() {
+  const L = estimsObra(), cfg = cfgEst(), ult = L.filter(estVig).slice(-1)[0];
+  const n = (L.reduce((m, e) => Math.max(m, num(e.numero)), 0)) + 1;
+  const ini = ult && ult.periodo_fin ? sumDias(ult.periodo_fin, 1) : (S.obra.fecha_inicio || hoyISO());
+  const row = { obra_id: S.obra.id, numero: n, nombre: n + 'N', tipo: 'ORDINARIA', periodo_ini: ini, periodo_fin: hoyISO(), fecha: hoyISO(), semana: semanaDe(hoyISO()), descripcion: (ult && ult.descripcion) || cfg.obra_nombre,
+    estado: 'borrador', anticipo_pct: num(cfg.anticipo_pct), fondo_pct: num(cfg.fondo_pct), retencion_pct: num(cfg.retencion_pct), cargos: 0, impuesto_pct: num(cfg.impuesto_pct), ret_imp_pct: num(cfg.ret_imp_pct), fotos: [], creado_por: S.me.id };
+  const [e] = await accion(null, () => DB.insert('estimaciones', [row]));
+  await log('estimaciones', e.id, 'crear', `Estimación ${e.nombre} creada por ${S.me.nombre}`);
+  location.hash = 'estimaciones/e:' + e.id;
+}
+
+// ----- Detalle / captura de una estimación -----
+function detalleEst(W, id) {
+  const e = (S.d.estimaciones || []).find(x => x.id === id);
+  if (!e) { W.innerHTML = '<div class="card empty">No encontré esa estimación.</div>'; return; }
+  const puede = perm('hacer_estimaciones'), edit = puede && ['borrador', 'revision'].includes(e.estado), aut = perm('autorizar_estimaciones');
+  const tc = tipoConc(e.tipo);
+  let soloAvance = !edit, q = '';
+  W.innerHTML = `<div class="row" style="margin-bottom:10px"><a class="btn sm" href="#estimaciones">← Estimaciones</a><span class="sp"></span>${tag(EST_EST, e.estado)}
+      <button class="btn sm" id="edX">${ic('down', 16)} Excel</button><button class="btn sm" id="edP">${ic('report', 16)} Imprimir / PDF</button></div>
+    <div class="card"><h2>Estimación ${esc(e.nombre)} · ${esc(e.tipo)}</h2>
+      <div class="grid g4 st">
+        <label class="f">Estimación Nº<input class="i" id="eN" value="${esc(e.nombre || '')}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">Tipo<select class="i" id="eT" ${edit ? '' : 'disabled'}>${EST_TIPOS.map(t => `<option ${t === e.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="f">Periodo del<input class="i" type="date" id="eI" value="${esc(e.periodo_ini || '')}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">Al<input class="i" type="date" id="eF" value="${esc(e.periodo_fin || '')}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">Fecha de estimación<input class="i" type="date" id="eD" value="${esc(e.fecha || '')}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">Semana calendario<input class="i num" id="eS" value="${esc(e.semana || '')}" ${edit ? '' : 'disabled'}></label>
+        <label class="f" style="grid-column:span 2">Concepto / descripción<input class="i" id="eC" value="${esc(e.descripcion || '')}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">% amortización anticipo<input class="i num" id="eA" value="${num(e.anticipo_pct)}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">% fondo de garantía<input class="i num" id="eG" value="${num(e.fondo_pct)}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">% retención por cumplimientos<input class="i num" id="eR" value="${num(e.retencion_pct)}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">Cargos y penalizaciones (importe)<input class="i num" id="eP" value="${num(e.cargos)}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">% impuesto (ITBIS)<input class="i num" id="eM" value="${num(e.impuesto_pct)}" ${edit ? '' : 'disabled'}></label>
+        <label class="f">% retención del impuesto<input class="i num" id="eRI" value="${num(e.ret_imp_pct)}" ${edit ? '' : 'disabled'}></label>
+        ${['facturada', 'pagada'].includes(e.estado) ? `<label class="f">Factura<input class="i" value="${esc(e.factura || '')}" disabled></label>` : ''}
+        ${e.estado === 'pagada' ? `<label class="f">Fecha de pago<input class="i" value="${fFecha(e.fecha_pago)}" disabled></label>` : ''}
+      </div>
+      ${edit ? `<div class="row" style="margin-top:10px"><span class="xs">El ITBIS de construcción en RD suele ir como 18% sobre el 10% del monto (1.8%). Ajusta los % si tu contrato dice otra cosa.</span><span class="sp"></span><button class="btn p sm" id="eOk">Guardar datos</button></div>` : ''}
+    </div>
+    <div class="card"><h2>Estado de cuenta</h2><div id="eEC"></div></div>
+    <div class="card"><h2>Conceptos (${esc(tc)})<span class="sp"></span><input class="i" id="eQ" placeholder="Buscar concepto o clave…" style="max-width:260px"><label class="sm row" style="gap:6px;margin-left:10px"><input type="checkbox" id="eSA" ${soloAvance ? 'checked' : ''}> Solo con avance en esta</label></h2>
+      ${edit ? '<div class="xs" style="margin-bottom:8px">Escribe la cantidad ejecutada en este periodo o abre 📐 para capturar el número generador (largo × ancho × alto × piezas por referencia). Se guarda solo.</div>' : ''}
+      <div id="eTb"></div></div>
+    <div class="card"><h2>Croquis y reporte fotográfico</h2><div id="eFo"></div></div>
+    <div class="card"><h2>Acciones</h2><div class="row" id="eAc" style="gap:8px;flex-wrap:wrap"></div></div>`;
+
+  const pintarEC = () => {
+    if (!$('#eEC')) return;   // ya se cambió de pantalla
+    const E = estadoCuenta(e); const fila = (t, k, neg) => `<tr><td>${neg ? '(−) ' : ''}${t}</td><td class="n">${fMonE(E.A[k])}</td><td class="n"><b>${fMonE(E.H[k])}</b></td><td class="n">${fMonE(E.act[k])}</td></tr>`;
+    $('#eEC').innerHTML = `<div class="tw"><table class="t"><tr><th>Importes sin ITBIS</th><th class="n">Acumulado anterior</th><th class="n">Esta estimación</th><th class="n">Acumulado actual</th></tr>
+      ${fila('Monto de estimación', 'monto')}${fila(`Amortización del anticipo (${num(e.anticipo_pct)}%)`, 'amort', 1)}${fila(`Fondo de garantía (${num(e.fondo_pct)}%)`, 'fondo', 1)}${fila(`Retención por cumplimientos (${num(e.retencion_pct)}%)`, 'ret', 1)}${fila('Cargos y penalizaciones', 'cargos', 1)}
+      <tr class="cap"><td>IMPORTE DE ESTIMACIÓN</td><td class="n">${fMonE(E.A.neto)}</td><td class="n">${fMonE(E.H.neto)}</td><td class="n">${fMonE(E.act.neto)}</td></tr>
+      <tr><td>(+) Impuesto ITBIS (${num(e.impuesto_pct)}% del monto)</td><td></td><td class="n">${fMonE(E.H.imp)}</td><td></td></tr>
+      <tr><td>(−) Retención del impuesto (${num(e.ret_imp_pct)}%)</td><td></td><td class="n">${fMonE(E.H.retImp)}</td><td></td></tr>
+      <tr class="cap"><td>IMPORTE TOTAL A COBRAR</td><td></td><td class="n" style="font-size:15px">${fMonE(E.H.total)}</td><td></td></tr></table></div>
+      <div class="grid g4" style="margin-top:10px"><div class="kpi"><div class="l">Contrato (${esc(e.tipo.toLowerCase())})</div><div class="v">${fMonE(E.base)}</div></div><div class="kpi"><div class="l">Monto por estimar</div><div class="v">${fMonE(E.porEstimar)}</div><div class="s">${pct1(E.pctPorEstimar)} del contrato</div></div><div class="kpi"><div class="l">Anticipo por amortizar</div><div class="v">${fMonE(E.antPorAmort)}</div></div><div class="kpi"><div class="l">Fondo de garantía retenido</div><div class="v">${fMonE(E.act.fondo)}</div></div></div>`;
+  };
+  const pintarTabla = () => {
+    if (!$('#eTb')) return;
+    const F = avanceEst(e).filter(f => (f.c.tipo || 'ORDINARIO') === tc).filter(f => !soloAvance || f.h > 0 || f.exc).filter(f => !q || (f.c.clave + ' ' + f.c.descripcion).toUpperCase().includes(q));
+    if (!F.length) { $('#eTb').innerHTML = `<div class="empty sm">${soloAvance ? 'Todavía no hay cantidades en esta estimación. Quita la palomita "Solo con avance" para capturar.' : 'No hay conceptos ' + esc(tc) + ' en el catálogo del contrato.'}</div>`; return; }
+    let gp = null, gs = null, h = '';
+    F.forEach(f => {
+      if ((f.c.partida || '') !== gp) { gp = f.c.partida || ''; gs = null; if (gp) h += `<tr class="cap"><td colspan="11">${esc(gp)}</td></tr>`; }
+      if ((f.c.subpartida || '') !== gs) { gs = f.c.subpartida || ''; if (gs) h += `<tr class="cap"><td colspan="11" style="font-weight:700;padding-left:22px">${esc(gs)}</td></tr>`; }
+      h += `<tr data-c="${f.c.id}" class="${f.exc ? 'xbad' : ''}"><td class="mono xs">${esc(f.c.clave)}</td><td class="d" title="${esc(f.c.descripcion)}">${esc(String(f.c.descripcion).slice(0, 140))}</td><td>${esc(f.c.unidad)}</td>
+        <td class="n">${fCant(f.q)}</td><td class="n">${fMonE(f.pu)}</td><td class="n">${fCant(f.a)}</td>
+        <td class="n" style="white-space:nowrap">${edit ? `<input class="i num eq" data-c="${f.c.id}" value="${f.h || ''}" style="width:90px;display:inline-block" inputmode="decimal"> <button class="btn sm eg" data-c="${f.c.id}" title="Número generador" type="button">📐</button>` : `<b>${fCant(f.h)}</b>${f.item && (f.item.generador || []).length ? ` <button class="btn sm eg" data-c="${f.c.id}" type="button">📐</button>` : ''}`}</td>
+        <td class="n">${fCant(f.t)}</td><td class="n" style="${f.pe < -EPS ? 'color:var(--bad)' : ''}">${fCant(f.pe)}</td><td class="n">${pct1(f.av)}</td><td class="n">${fMonE(f.ih)}</td></tr>`;
+    });
+    const tot = F.reduce((a, f) => a + f.ih, 0);
+    $('#eTb').innerHTML = `<div class="tw" style="max-height:620px"><table class="t"><tr><th>Clave</th><th>Concepto</th><th>U.M.</th><th class="n">Cant. proyecto</th><th class="n">P.U.</th><th class="n">Acum. anterior</th><th class="n">Esta estimación</th><th class="n">Acum. actual</th><th class="n">Por estimar</th><th class="n">% avance</th><th class="n">Importe esta</th></tr>${h}
+      <tr class="cap"><td colspan="10">TOTAL DE LO MOSTRADO</td><td class="n">${fMonE(tot)}</td></tr></table></div>`;
+    $$('.eq', W).forEach(inp => inp.onchange = () => guardarCantEst(e, inp.dataset.c, num(inp.value), null).then(() => { pintarEC(); pintarFila(inp.dataset.c); }));
+    $$('.eg', W).forEach(b => b.onclick = () => generadorModal(e, b.dataset.c, edit, () => { pintarEC(); pintarTabla(); }));
+  };
+  const pintarFila = cid => { // actualiza solo esa fila (para no perder el lugar al capturar)
+    const f = avanceEst(e).find(x => x.c.id === cid); const tr = $(`tr[data-c="${cid}"]`, W); if (!f || !tr) return;
+    const td = tr.children; td[7].textContent = fCant(f.t); td[8].textContent = fCant(f.pe); td[8].style.color = f.pe < -EPS ? 'var(--bad)' : ''; td[9].textContent = pct1(f.av); td[10].textContent = fMonE(f.ih); tr.classList.toggle('xbad', f.exc);
+    if (f.exc) toast('Ojo: con esta cantidad el acumulado se pasa de la cantidad del proyecto', 3500);
+  };
+  pintarEC(); pintarTabla();
+  $('#eQ').oninput = ev => { q = ev.target.value.trim().toUpperCase(); pintarTabla(); };
+  $('#eSA').onchange = ev => { soloAvance = ev.target.checked; pintarTabla(); };
+  if ($('#eOk')) $('#eOk').onclick = async ev => {
+    const patch = { nombre: $('#eN').value.trim() || String(e.numero), tipo: $('#eT').value, periodo_ini: $('#eI').value || null, periodo_fin: $('#eF').value || null, fecha: $('#eD').value || null, semana: num($('#eS').value) || semanaDe($('#eD').value || hoyISO()), descripcion: $('#eC').value.trim(),
+      anticipo_pct: num($('#eA').value), fondo_pct: num($('#eG').value), retencion_pct: num($('#eR').value), cargos: num($('#eP').value), impuesto_pct: num($('#eM').value), ret_imp_pct: num($('#eRI').value) };
+    await accion(ev.target, () => DB.update('estimaciones', e.id, patch)); toast('Datos guardados'); ir('estimaciones/e:' + e.id);
+  };
+  fotosEst($('#eFo'), e, edit || (puede && e.estado !== 'cancelada'));
+  // Acciones según estado
+  const A = $('#eAc'), btn = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = t; b.onclick = () => fn(b); A.appendChild(b); };
+  const cambiar = async (b, patch, txt) => { await accion(b, () => DB.update('estimaciones', e.id, patch)); await log('estimaciones', e.id, patch.estado || 'editar', `Estimación ${e.nombre}: ${txt} (${S.me.nombre})`); toast(txt); ir('estimaciones/e:' + e.id); };
+  if (e.estado === 'borrador' && puede) btn('Enviar a revisión del cliente', 'p', b => cambiar(b, { estado: 'revision' }, 'Enviada a revisión'));
+  if (e.estado === 'revision' && aut) btn('Marcar AUTORIZADA', 'p', b => cambiar(b, { estado: 'autorizada', autorizada_por: S.me.id, autorizada_en: new Date().toISOString() }, 'Estimación autorizada'));
+  if (e.estado === 'revision' && puede) btn('Regresar a borrador', '', b => cambiar(b, { estado: 'borrador' }, 'Regresada a borrador'));
+  if (e.estado === 'autorizada' && (puede || aut)) btn('Marcar FACTURADA', 'p', async b => { const f = await confirmar('Factura', 'Escribe el número de factura (NCF) de esta estimación.', { ok: 'Guardar', pedir: 'No. de factura' }); if (f === null) return; cambiar(b, { estado: 'facturada', factura: String(f || '').trim() }, 'Marcada como facturada'); });
+  if (e.estado === 'facturada' && (puede || aut)) btn('Marcar PAGADA', 'p', async b => { const f = await confirmar('Pago recibido', 'Fecha en que se cobró (dd/mm/aaaa). Si la dejas vacía se pone hoy.', { ok: 'Guardar', pedir: 'Fecha de pago' }); if (f === null) return; const m = String(f || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); cambiar(b, { estado: 'pagada', fecha_pago: m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : hoyISO() }, 'Marcada como pagada'); });
+  if (!['cancelada', 'pagada', 'borrador'].includes(e.estado) && aut) btn('Cancelar estimación', 'bad', async b => { if (await confirmar('Cancelar estimación', 'La estimación queda como cancelada y sus cantidades ya no cuentan en el acumulado.', { ok: 'Cancelar estimación', peligro: true }) === null) return; cambiar(b, { estado: 'cancelada' }, 'Estimación cancelada'); });
+  if (e.estado === 'borrador' && puede) btn('Eliminar borrador', 'bad', async b => { if (await confirmar('Eliminar estimación', `Se borra la estimación ${e.nombre} con sus cantidades y generadores.`, { ok: 'Eliminar', peligro: true }) === null) return;
+    await accion(b, async () => { await DB.remove('est_items', 'estimacion_id', e.id); await DB.remove('estimaciones', 'id', e.id); }); toast('Estimación eliminada'); location.hash = 'estimaciones'; });
+  if (!A.children.length) A.innerHTML = '<span class="xs">No hay acciones disponibles para tu usuario en este estado.</span>';
+  $('#edX').onclick = () => exportarEst(e);
+  $('#edP').onclick = () => imprimirEst(e);
+}
+// Guarda la cantidad de un concepto en la estimación (sin recargar toda la página)
+async function guardarCantEst(e, cid, cant, generador) {
+  const it = estItems(e.id).find(i => i.concepto_id === cid);
+  try {
+    if (it) {
+      if (!(cant > 0) && !(generador && generador.length)) { await DB.remove('est_items', 'id', it.id); S.d.est_items = S.d.est_items.filter(x => x.id !== it.id); }
+      else { const patch = { cantidad: r4(cant) }; if (generador) patch.generador = generador; const r = await DB.update('est_items', it.id, patch); Object.assign(it, r); }
+    } else if (cant > 0 || (generador && generador.length)) {
+      const [r] = await DB.insert('est_items', [{ estimacion_id: e.id, obra_id: S.obra.id, concepto_id: cid, cantidad: r4(cant), generador: generador || [] }]); (S.d.est_items || (S.d.est_items = [])).push(r);
+    }
+  } catch (er) { toast('No se pudo guardar: ' + er.message, 5000); throw er; }
+}
+// Número generador: renglones por referencia (eje / nivel / habitación)
+function generadorModal(e, cid, edit, alGuardar) {
+  const c = (S.d.conceptos || []).find(x => x.id === cid); const it = estItems(e.id).find(i => i.concepto_id === cid);
+  const G = ((it && it.generador) || []).map(x => ({ ...x }));
+  if (!G.length) G.push({ ref: '', letra: '', largo: '', ancho: '', alto: '', pzas: it && num(it.cantidad) ? num(it.cantidad) : '', obs: '' });
+  const totRow = g => { const v = ['largo', 'ancho', 'alto', 'pzas'].map(k => String(g[k] ?? '').trim()).filter(x => x !== '').map(num); return v.length ? r4(v.reduce((a, b) => a * b, 1)) : 0; };
+  modal(`<h3 class="mh">📐 Número generador</h3><div class="sm"><b>${esc(c.clave)}</b> · ${esc(String(c.descripcion).slice(0, 160))} · <b>${esc(c.unidad)}</b></div>
+    <div class="xs" style="margin:6px 0 10px">Total del renglón = largo × ancho × alto × piezas (solo las que llenes). La suma es la cantidad de esta estimación.</div>
+    <div class="tw"><table class="t" id="gT"></table></div>
+    ${edit ? `<button class="btn sm" id="gA" type="button" style="margin-top:8px">${ic('plus', 16)} Agregar renglón</button>` : ''}
+    <div class="row" style="margin-top:14px"><b id="gS"></b><span class="sp"></span><button class="btn" id="gX">${edit ? 'Cancelar' : 'Cerrar'}</button>${edit ? '<button class="btn p" id="gOk">Guardar generador</button>' : ''}</div>`, (box, close) => {
+    const pintar = () => {
+      $('#gT', box).innerHTML = `<tr><th>Referencia / ubicación</th><th>Letra</th><th class="n">Largo</th><th class="n">Ancho</th><th class="n">Alto</th><th class="n">Piezas</th><th>Observaciones</th><th class="n">Total</th>${edit ? '<th></th>' : ''}</tr>` +
+        G.map((g, k) => `<tr>${['ref', 'letra', 'largo', 'ancho', 'alto', 'pzas', 'obs'].map(f => `<td>${edit ? `<input class="i ${['largo', 'ancho', 'alto', 'pzas'].includes(f) ? 'num' : ''}" data-k="${k}" data-f="${f}" value="${esc(g[f] ?? '')}" style="min-width:${f === 'ref' || f === 'obs' ? 140 : 70}px">` : esc(g[f] ?? '')}</td>`).join('')}<td class="n"><b>${fCant(totRow(g))}</b></td>${edit ? `<td><button class="btn sm bad" data-x="${k}" type="button">✕</button></td>` : ''}</tr>`).join('');
+      $('#gS', box).textContent = 'Cantidad: ' + fCant(G.reduce((a, g) => a + totRow(g), 0)) + ' ' + (c.unidad || '');
+      $$('input', $('#gT', box)).forEach(i => i.oninput = () => { G[+i.dataset.k][i.dataset.f] = i.value; const tr = i.closest('tr'); tr.lastElementChild.previousElementSibling && (tr.children[7].innerHTML = `<b>${fCant(totRow(G[+i.dataset.k]))}</b>`); $('#gS', box).textContent = 'Cantidad: ' + fCant(G.reduce((a, g) => a + totRow(g), 0)) + ' ' + (c.unidad || ''); });
+      $$('[data-x]', box).forEach(b => b.onclick = () => { G.splice(+b.dataset.x, 1); pintar(); });
+    };
+    pintar();
+    $('#gX', box).onclick = close;
+    if ($('#gA', box)) $('#gA', box).onclick = () => { G.push({ ref: '', letra: '', largo: '', ancho: '', alto: '', pzas: '', obs: '' }); pintar(); };
+    if ($('#gOk', box)) $('#gOk', box).onclick = async ev => {
+      const limpio = G.filter(g => ['ref', 'letra', 'largo', 'ancho', 'alto', 'pzas', 'obs'].some(f => String(g[f] ?? '').trim() !== '')).map(g => ({ ...g, total: totRow(g) }));
+      ev.target.disabled = true; try { await guardarCantEst(e, cid, limpio.reduce((a, g) => a + g.total, 0), limpio); close(); alGuardar && alGuardar(); } catch (er) { ev.target.disabled = false; }
+    };
+  });
+}
+// Croquis y fotos (antes / después) guardados en Storage
+function fotosEst(el, e, edit) {
+  const F = e.fotos || [], T = [['croquis', 'Croquis de ubicación'], ['antes', 'Reporte fotográfico · ANTES'], ['despues', 'Reporte fotográfico · DESPUÉS']];
+  el.innerHTML = T.map(([k, t]) => `<div class="sec-t">${t}</div><div class="ev-th" data-t="${k}">${F.map((f, i) => f.tipo === k ? `<div class="ev-i" data-i="${i}"><div class="ev-ld">…</div>${edit ? `<button type="button" data-x="${i}">✕</button>` : ''}</div>` : '').join('')}
+      ${edit ? `<label class="ev-b" style="width:96px;height:96px">${ic('camera', 20)}<span class="xs">Agregar</span><input type="file" accept="image/*" multiple hidden data-up="${k}"></label>` : ''}</div>`).join('') + '<div class="xs" style="margin-top:6px">Las fotos salen en la impresión / PDF de la estimación.</div>';
+  F.forEach(async (f, i) => { try { const url = await DB.urlArchivo(f.ruta); const b = $(`[data-i="${i}"]`, el); if (!b) return; const ld = $('.ev-ld', b); if (ld) ld.outerHTML = `<img src="${url}" alt="${esc(f.tipo)}">`; b.onclick = ev => { if (ev.target.dataset.x !== undefined) return; modal(`<img src="${url}" style="width:100%;border-radius:12px" alt="">`); }; } catch (er) { } });
+  $$('[data-up]', el).forEach(inp => inp.onchange = async ev => {
+    const nuevos = [];
+    for (const file of ev.target.files) { try { const b = await comprimirImagen(file, 1600, 0.75); const ruta = await DB.subirArchivo(b, `${S.obra.id}/estimaciones/${e.id}/${inp.dataset.up}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`); nuevos.push({ tipo: inp.dataset.up, ruta, nombre: file.name }); } catch (er) { toast('No se pudo subir una foto: ' + er.message, 4000); } }
+    if (!nuevos.length) return; await accion(null, () => DB.update('estimaciones', e.id, { fotos: [...(e.fotos || []), ...nuevos] })); toast(nuevos.length + ' foto(s) agregadas'); ir('estimaciones/e:' + e.id);
+  });
+  $$('[data-x]', el).forEach(b => b.onclick = async ev => { ev.stopPropagation(); if (await confirmar('Quitar foto', '¿Quitar esta foto de la estimación?', { ok: 'Quitar', peligro: true }) === null) return; const L = (e.fotos || []).filter((x, i) => i !== +b.dataset.x); await accion(null, () => DB.update('estimaciones', e.id, { fotos: L })); ir('estimaciones/e:' + e.id); });
+}
+
+// ----- Excel de la estimación (mismo orden que el formato de Palace) -----
+function hojasEst(e) {
+  const cfg = cfgEst(), E = estadoCuenta(e), T = E.T, tc = tipoConc(e.tipo), mon = cfg.moneda;
+  const enc = (titulo) => [[cfg.razon_social || ''], [cfg.proyecto || ''], [titulo], ['OBRA:', cfg.obra_nombre], ['CONTRATISTA:', cfg.contratista, '', '', 'CONTRATO:', cfg.oc],
+    ['ESTIMACIÓN:', e.nombre, 'TIPO:', e.tipo, 'PERIODO:', fFecha(e.periodo_ini), 'A', fFecha(e.periodo_fin), 'FECHA:', fFecha(e.fecha), 'SEMANA:', e.semana || ''], []];
+  // 1. Carátula
+  const car = [[cfg.razon_social || ''], [cfg.proyecto || ''], ['C A R Á T U L A   D E   E S T I M A C I Ó N'], [], ['OBRA:', cfg.obra_nombre], ['CONTRATISTA:', cfg.contratista], [],
+    ['ORDEN DE COMPRA / CONTRATO Nº', cfg.oc, '', 'ANTICIPO', '%', 'IMPORTE'],
+    ['IMPORTE INICIAL:', r4(T.inicial), '', 'DEL INICIAL:', num(cfg.anticipo_pct) / 100, r4(T.antI)],
+    ['(+) IMPORTE MODIFICACIÓN:', r4(T.mod), '', 'DE LA MODIFICACIÓN:', num(cfg.anticipo_mod_pct) / 100, r4(T.antM)],
+    ['(+) IMPORTE ADICIONAL:', r4(T.adic), '', 'DEL ADICIONAL:', num(cfg.anticipo_adic_pct) / 100, r4(T.antA)],
+    ['(+) IMPORTE EXTRAORDINARIO:', r4(T.extra)],
+    ['TOTAL CONTRATADO:', r4(T.total), '', 'TOTAL DEL ANTICIPO:', '', r4(T.anticipo)], ['Importes sin ITBIS'], [],
+    ['ESTIMACIÓN Nº', e.nombre, 'TIPO', e.tipo, 'PERIODO DE EJECUCIÓN', fFecha(e.periodo_ini) + ' A ' + fFecha(e.periodo_fin), 'FECHA DE ESTIMACIÓN', fFecha(e.fecha), 'SEMANA', e.semana || ''],
+    ['CONCEPTO:', e.descripcion || ''], [], ['E S T A D O   D E   C U E N T A'],
+    ['IMPORTES ACUMULADOS (SIN ITBIS)', 'ACUMULADO ANTERIOR', 'ESTA ESTIMACIÓN', 'ACUMULADO ACTUAL', 'IMPORTES POR EJERCER (SIN ITBIS)', '', '%'],
+    ['MONTO DE ESTIMACIÓN:', r4(E.A.monto), r4(E.H.monto), r4(E.act.monto), 'MONTO POR ESTIMAR:', r4(E.porEstimar), E.pctPorEstimar],
+    ['(−) AMORTIZACIÓN DEL ANTICIPO:', r4(E.A.amort), r4(E.H.amort), r4(E.act.amort), 'ANTICIPO POR AMORTIZAR:', r4(E.antPorAmort)],
+    [`(−) FONDO DE GARANTÍA (${num(e.fondo_pct)}%):`, r4(E.A.fondo), r4(E.H.fondo), r4(E.act.fondo), 'FONDO DE GARANTÍA:', r4(E.act.fondo)],
+    ['(−) RETENCIÓN POR CUMPLIMIENTOS:', r4(E.A.ret), r4(E.H.ret), r4(E.act.ret)],
+    ['(−) CARGOS Y PENALIZACIONES:', r4(E.A.cargos), r4(E.H.cargos), r4(E.act.cargos)],
+    ['IMPORTE DE ESTIMACIÓN:', r4(E.A.neto), r4(E.H.neto), r4(E.act.neto), 'SALDO DE PRESUPUESTO (LÍQUIDO):', r4(E.porEstimar - E.antPorAmort)], [],
+    ['IMPORTE DE ESTA ESTIMACIÓN:', r4(E.H.neto), mon], [`IMPUESTO (${num(e.impuesto_pct)}%):`, r4(E.H.imp), mon], [`RETENCIÓN DEL IMPUESTO (${num(e.ret_imp_pct)}%):`, r4(E.H.retImp), mon], ['*IMPORTE TOTAL:', r4(E.H.total), mon], ['*SUJETO A TEMA DE CUMPLIMIENTO'], [], [],
+    [cfg.firmas.contratista || '', '', cfg.firmas.gerente_obra || '', '', cfg.firmas.direccion || ''],
+    [cfg.contratista + (cfg.firmas.contratista_cargo ? ' · ' + cfg.firmas.contratista_cargo : ''), '', 'GERENTE DE OBRA ' + (cfg.razon_social || ''), '', 'DIRECCIÓN DE OBRA ' + (cfg.razon_social || '')], [], [],
+    [cfg.firmas.control || '', '', cfg.firmas.contraloria || '', '', cfg.firmas.gerencia || ''],
+    ['CONTROL DE OBRA', '', 'CONTRALORÍA DE OBRA', '', 'GERENCIA GENERAL']];
+  // 2. Resumen de estimación
+  const F = avanceEst(e).filter(f => (f.c.tipo || 'ORDINARIO') === tc);
+  const res = enc('R E S U M E N   D E   E S T I M A C I Ó N').concat([['', '', '', 'PROYECTO', '', '', 'ACUMULADO ESTIM. ANT.', '', 'ESTA ESTIMACIÓN', '', 'ACUMULADO ACTUAL', '', 'POR ESTIMAR', '', '% AVANCE'],
+    ['CLAVE', 'CONCEPTO', 'U.M.', 'CANT.', 'P.U.', 'IMPORTE', 'CANT.', 'IMPORTE', 'CANT.', 'IMPORTE', 'CANT.', 'IMPORTE', 'CANT.', 'IMPORTE', '%']]);
+  const hdrRes = res.length - 2;
+  const grupos = {}; F.forEach(f => { const k = (f.c.partida || '') + '¦' + (f.c.subpartida || ''); (grupos[k] || (grupos[k] = [])).push(f); });
+  let gp = null; const sub = L => ['imp', 'ia', 'ih', 'it', 'ipe'].map(k => r4(L.reduce((a, f) => a + f[k], 0)));
+  Object.entries(grupos).forEach(([k, L]) => { const [p, s] = k.split('¦');
+    if (p !== gp) { gp = p; const LP = F.filter(f => (f.c.partida || '') === p); const t = sub(LP); if (p) res.push([p, '', '', '', '', t[0], '', t[1], '', t[2], '', t[3], '', t[4], t[0] ? t[3] / t[0] : 0]); }
+    if (s) { const t = sub(L); res.push(['', s, '', '', '', t[0], '', t[1], '', t[2], '', t[3], '', t[4], t[0] ? t[3] / t[0] : 0]); }
+    L.forEach(f => res.push([f.c.clave, f.c.descripcion, f.c.unidad, f.q, f.pu, r4(f.imp), r4(f.a), r4(f.ia), r4(f.h), r4(f.ih), r4(f.t), r4(f.it), r4(f.pe), r4(f.ipe), f.av]));
+  });
+  const ts = sub(F);
+  res.push([], ['', 'SUB-TOTALES:', '', '', '', ts[0], '', ts[1], '', ts[2], '', ts[3], '', ts[4], ts[0] ? ts[3] / ts[0] : 0],
+    ['', `(−) AMORTIZACIÓN DEL ANTICIPO (${num(e.anticipo_pct)}%):`, '', '', '', '', '', r4(E.A.amort), '', r4(E.H.amort), '', r4(E.act.amort)],
+    ['', `(−) FONDO DE GARANTÍA (${num(e.fondo_pct)}%):`, '', '', '', '', '', r4(E.A.fondo), '', r4(E.H.fondo), '', r4(E.act.fondo)],
+    ['', `(−) RETENCIONES POR CUMPLIMIENTOS (${num(e.retencion_pct)}%):`, '', '', '', '', '', r4(E.A.ret), '', r4(E.H.ret), '', r4(E.act.ret)],
+    ['', '(−) CARGOS Y PENALIZACIONES:', '', '', '', '', '', r4(E.A.cargos), '', r4(E.H.cargos), '', r4(E.act.cargos)],
+    ['', 'TOTAL:', '', '', '', '', '', r4(E.A.neto), '', r4(E.H.neto), '', r4(E.act.neto)]);
+  // 3. Números generadores
+  const gen = enc('R E S U M E N   D E   G E N E R A D O R E S');
+  F.filter(f => f.h > 0).forEach(f => {
+    gen.push(['PARTIDA:', [f.c.partida, f.c.subpartida].filter(Boolean).join(' › '), 'CLAVE:', f.c.clave, 'U.M.:', f.c.unidad], ['CONCEPTO:', f.c.descripcion], ['REFERENCIA', 'LETRA', 'LARGO', 'ANCHO', 'ALTO', 'PZA', 'TOTAL', 'OBSERVACIONES O CÁLCULOS']);
+    const G = (f.item && f.item.generador) || [];
+    if (G.length) G.forEach(g => gen.push([g.ref || '', g.letra || '', g.largo === '' ? '' : num(g.largo), g.ancho === '' ? '' : num(g.ancho), g.alto === '' ? '' : num(g.alto), g.pzas === '' ? '' : num(g.pzas), num(g.total), g.obs || '']));
+    else gen.push(['(sin desglose)', '', '', '', '', '', r4(f.h), '']);
+    gen.push(['', '', '', '', '', 'CANTIDAD (REAL EJECUTADO):', r4(f.h), f.c.unidad], []);
+  });
+  // 4. Resumen de cierre por partida
+  const cie = [[cfg.razon_social || ''], ['R E S U M E N   D E   C I E R R E'], ['OBRA:', cfg.obra_nombre], ['CONTRATISTA:', cfg.contratista], ['ESTIMACIÓN:', e.nombre, 'TIPO:', e.tipo, 'FECHA:', fFecha(e.fecha)], [], ['Partida', 'Importe de presupuesto', '% total de avance', 'Importe ejecutado']];
+  const porP = {}; F.forEach(f => { const k = f.c.partida || 'SIN PARTIDA'; const x = porP[k] || (porP[k] = { p: 0, t: 0 }); x.p += f.imp; x.t += f.it; });
+  Object.entries(porP).forEach(([k, x]) => cie.push([k, r4(x.p), x.p ? x.t / x.p : 0, r4(x.t)]));
+  cie.push(['TOTAL', r4(ts[0]), ts[0] ? ts[3] / ts[0] : 0, r4(ts[3])]);
+  return [
+    { name: 'CARATULA', rows: car, header: false, widths: [34, 18, 16, 24, 16, 18, 16, 14, 10, 10], money: [1, 2, 3, 5], pct: [4, 6], headRows: [2, 7, 15, 19, 20], merges: ['A1:J1', 'A2:J2', 'A3:J3', 'A20:J20'] },
+    { name: 'RESUMEN', rows: res, header: false, widths: [16, 60, 7, 10, 12, 14, 10, 14, 10, 14, 10, 14, 10, 14, 9], money: [4, 5, 7, 9, 11, 13], pct: [14], wrap: [1], headRows: [2, hdrRes, hdrRes + 1], freeze: hdrRes + 2, merges: ['A1:O1', 'A2:O2', 'A3:O3'] },
+    { name: 'GENERADORES', rows: gen, header: false, widths: [26, 50, 12, 12, 12, 22, 14, 36], wrap: [1, 7], headRows: [2] },
+    { name: 'RESUMEN CIERRE', rows: cie, header: false, widths: [50, 20, 16, 20], money: [1, 3], pct: [2], headRows: [1, 6] },
+  ];
+}
+function exportarEst(e) { exportar(`ESTIM ${cfgEst().oc || S.obra.clave} N${e.nombre} ${(e.fecha || '').replace(/-/g, '')}`, hojasEst(e)); }
+// ----- Impresión / PDF (carátula, resumen, generadores, croquis y fotos) -----
+async function imprimirEst(e) {
+  toast('Preparando la impresión…');
+  const cfg = cfgEst(), E = estadoCuenta(e), T = E.T, tc = tipoConc(e.tipo), F = avanceEst(e).filter(f => (f.c.tipo || 'ORDINARIO') === tc);
+  const m = fMonE, br = '<div style="page-break-after:always"></div>';
+  const cab = t => `<div style="text-align:center;font-weight:700">${esc(cfg.razon_social)}<br>${esc(cfg.proyecto)}</div><div style="text-align:center;font-size:15px;font-weight:800;letter-spacing:3px;margin:6px 0">${t}</div>
+    <table style="margin-bottom:8px"><tr><td><b>OBRA:</b> ${esc(cfg.obra_nombre)}</td><td><b>CONTRATISTA:</b> ${esc(cfg.contratista)}</td><td><b>CONTRATO:</b> ${esc(cfg.oc)}</td></tr>
+    <tr><td><b>ESTIMACIÓN:</b> ${esc(e.nombre)} · ${esc(e.tipo)}</td><td><b>PERIODO:</b> ${fFecha(e.periodo_ini)} a ${fFecha(e.periodo_fin)}</td><td><b>FECHA:</b> ${fFecha(e.fecha)} · <b>SEMANA:</b> ${esc(e.semana || '')}</td></tr></table>`;
+  const firma = (n, t) => `<td style="border:0;text-align:center;vertical-align:bottom;padding-top:46px"><div style="border-top:1px solid #000;margin:0 14px">${esc(n || '')}<br><small>${esc(t)}</small></div></td>`;
+  let h = cab('C A R Á T U L A &nbsp; D E &nbsp; E S T I M A C I Ó N') + `
+    <table><tr><th>ORDEN DE COMPRA / CONTRATO Nº</th><td>${esc(cfg.oc)}</td><th>ANTICIPO</th><th>%</th><th>IMPORTE</th></tr>
+    <tr><td>IMPORTE INICIAL</td><td style="text-align:right">${m(T.inicial)}</td><td>DEL INICIAL</td><td>${num(cfg.anticipo_pct)}%</td><td style="text-align:right">${m(T.antI)}</td></tr>
+    <tr><td>(+) IMPORTE MODIFICACIÓN</td><td style="text-align:right">${m(T.mod)}</td><td>DE LA MODIFICACIÓN</td><td>${num(cfg.anticipo_mod_pct)}%</td><td style="text-align:right">${m(T.antM)}</td></tr>
+    <tr><td>(+) IMPORTE ADICIONAL</td><td style="text-align:right">${m(T.adic)}</td><td>DEL ADICIONAL</td><td>${num(cfg.anticipo_adic_pct)}%</td><td style="text-align:right">${m(T.antA)}</td></tr>
+    <tr><td>(+) IMPORTE EXTRAORDINARIO</td><td style="text-align:right">${m(T.extra)}</td><td colspan="3"></td></tr>
+    <tr><th>TOTAL CONTRATADO</th><th style="text-align:right">${m(T.total)}</th><th colspan="2">TOTAL DEL ANTICIPO</th><th style="text-align:right">${m(T.anticipo)}</th></tr></table>
+    <div style="margin:8px 0"><b>CONCEPTO:</b> ${esc(e.descripcion || '')}</div>
+    <div style="text-align:center;font-weight:800;letter-spacing:3px;margin:8px 0">E S T A D O &nbsp; D E &nbsp; C U E N T A</div>
+    <table><tr><th>IMPORTES ACUMULADOS (SIN ITBIS)</th><th>ACUMULADO ANTERIOR</th><th>ESTA ESTIMACIÓN</th><th>ACUMULADO ACTUAL</th><th colspan="2">IMPORTES POR EJERCER</th></tr>
+    ${[['MONTO DE ESTIMACIÓN', 'monto', 'MONTO POR ESTIMAR', E.porEstimar], ['(−) AMORTIZACIÓN DEL ANTICIPO', 'amort', 'ANTICIPO POR AMORTIZAR', E.antPorAmort], [`(−) FONDO DE GARANTÍA (${num(e.fondo_pct)}%)`, 'fondo', 'FONDO DE GARANTÍA', E.act.fondo], ['(−) RETENCIÓN POR CUMPLIMIENTOS', 'ret', '', null], ['(−) CARGOS Y PENALIZACIONES', 'cargos', '', null], ['IMPORTE DE ESTIMACIÓN', 'neto', 'SALDO DE PRESUPUESTO (LÍQUIDO)', E.porEstimar - E.antPorAmort]]
+      .map(([t, k, t2, v2]) => `<tr><td>${t}</td><td style="text-align:right">${m(E.A[k])}</td><td style="text-align:right"><b>${m(E.H[k])}</b></td><td style="text-align:right">${m(E.act[k])}</td><td>${t2}</td><td style="text-align:right">${v2 == null ? '' : m(v2)}</td></tr>`).join('')}</table>
+    <table style="margin-top:8px;width:50%;margin-left:auto"><tr><td>IMPORTE DE ESTA ESTIMACIÓN</td><td style="text-align:right">${m(E.H.neto)}</td></tr><tr><td>IMPUESTO (${num(e.impuesto_pct)}%)</td><td style="text-align:right">${m(E.H.imp)}</td></tr><tr><td>RETENCIÓN DEL IMPUESTO (${num(e.ret_imp_pct)}%)</td><td style="text-align:right">${m(E.H.retImp)}</td></tr><tr><th>*IMPORTE TOTAL</th><th style="text-align:right">${m(E.H.total)} ${esc(cfg.moneda)}</th></tr></table>
+    <div style="font-size:9px">*SUJETO A TEMA DE CUMPLIMIENTO</div>
+    <table style="border:0;table-layout:fixed;margin-top:10px"><tr>${firma(cfg.firmas.contratista, cfg.contratista + ' · ' + cfg.firmas.contratista_cargo)}${firma(cfg.firmas.gerente_obra, 'GERENTE DE OBRA')}${firma(cfg.firmas.direccion, 'DIRECCIÓN DE OBRA')}</tr><tr>${firma(cfg.firmas.control, 'CONTROL DE OBRA')}${firma(cfg.firmas.contraloria, 'CONTRALORÍA DE OBRA')}${firma(cfg.firmas.gerencia, 'GERENCIA GENERAL')}</tr></table>` + br;
+  // Resumen
+  h += cab('R E S U M E N &nbsp; D E &nbsp; E S T I M A C I Ó N') + `<table style="font-size:9px"><tr><th rowspan="2">CLAVE</th><th rowspan="2">CONCEPTO</th><th rowspan="2">U.M.</th><th colspan="3">PROYECTO</th><th colspan="2">ACUM. ANTERIOR</th><th colspan="2">ESTA ESTIMACIÓN</th><th colspan="2">ACUM. ACTUAL</th><th colspan="2">POR ESTIMAR</th><th rowspan="2">% AV.</th></tr>
+    <tr><th>CANT.</th><th>P.U.</th><th>IMPORTE</th><th>CANT.</th><th>IMPORTE</th><th>CANT.</th><th>IMPORTE</th><th>CANT.</th><th>IMPORTE</th><th>CANT.</th><th>IMPORTE</th></tr>`;
+  let gp = null, gs = null; const R = x => `<td style="text-align:right">${x}</td>`;
+  F.filter(f => f.t > 0 || f.h > 0).forEach(f => {
+    if ((f.c.partida || '') !== gp) { gp = f.c.partida || ''; gs = null; if (gp) h += `<tr><td colspan="15" style="background:#eee;font-weight:700">${esc(gp)}</td></tr>`; }
+    if ((f.c.subpartida || '') !== gs) { gs = f.c.subpartida || ''; if (gs) h += `<tr><td colspan="15" style="font-weight:700;padding-left:14px">${esc(gs)}</td></tr>`; }
+    h += `<tr><td>${esc(f.c.clave)}</td><td>${esc(String(f.c.descripcion).slice(0, 110))}</td><td>${esc(f.c.unidad)}</td>${R(fCant(f.q))}${R(m(f.pu))}${R(m(f.imp))}${R(fCant(f.a))}${R(m(f.ia))}${R('<b>' + fCant(f.h) + '</b>')}${R('<b>' + m(f.ih) + '</b>')}${R(fCant(f.t))}${R(m(f.it))}${R(fCant(f.pe))}${R(m(f.ipe))}${R(pct1(f.av))}</tr>`;
+  });
+  const sm = k => F.reduce((a, f) => a + f[k], 0);
+  h += `<tr><th colspan="5">SUB-TOTALES (todo el contrato ${esc(tc.toLowerCase())})</th>${R(m(sm('imp')))}<td></td>${R(m(sm('ia')))}<td></td>${R(m(sm('ih')))}<td></td>${R(m(sm('it')))}<td></td>${R(m(sm('ipe')))}${R(pct1(sm('imp') ? sm('it') / sm('imp') : 0))}</tr></table><div class="xs" style="font-size:9px;margin-top:4px">Se imprimen solo los conceptos con avance acumulado; el Excel trae el catálogo completo.</div>` + br;
+  // Generadores
+  const conGen = F.filter(f => f.h > 0);
+  if (conGen.length) {
+    h += cab('N Ú M E R O S &nbsp; G E N E R A D O R E S');
+    conGen.forEach(f => { const G = (f.item && f.item.generador) || [];
+      h += `<table style="margin-bottom:8px;font-size:9.5px;page-break-inside:avoid"><tr><th colspan="8" style="text-align:left">${esc(f.c.clave)} · ${esc(String(f.c.descripcion).slice(0, 160))} · ${esc(f.c.unidad)}</th></tr><tr><th>REFERENCIA</th><th>LETRA</th><th>LARGO</th><th>ANCHO</th><th>ALTO</th><th>PZA</th><th>TOTAL</th><th>OBSERVACIONES</th></tr>
+        ${G.length ? G.map(g => `<tr><td>${esc(g.ref || '')}</td><td>${esc(g.letra || '')}</td>${R(esc(g.largo ?? ''))}${R(esc(g.ancho ?? ''))}${R(esc(g.alto ?? ''))}${R(esc(g.pzas ?? ''))}${R(fCant(g.total))}<td>${esc(g.obs || '')}</td></tr>`).join('') : `<tr><td colspan="6">(sin desglose)</td>${R(fCant(f.h))}<td></td></tr>`}
+        <tr><th colspan="6" style="text-align:right">CANTIDAD (REAL EJECUTADO)</th><th style="text-align:right">${fCant(f.h)}</th><th>${esc(f.c.unidad)}</th></tr></table>`; });
+    h += br;
+  }
+  // Croquis y fotos
+  const fotos = e.fotos || [];
+  for (const [k, t] of [['croquis', 'C R O Q U I S &nbsp; D E &nbsp; U B I C A C I Ó N'], ['antes', 'R E P O R T E &nbsp; F O T O G R Á F I C O &nbsp; · &nbsp; A N T E S'], ['despues', 'R E P O R T E &nbsp; F O T O G R Á F I C O &nbsp; · &nbsp; D E S P U É S']]) {
+    const L = fotos.filter(f => f.tipo === k); if (!L.length) continue;
+    const urls = []; for (const f of L) { try { urls.push(await DB.urlArchivo(f.ruta)); } catch (er) { } }
+    h += cab(t) + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${urls.map(u => `<img src="${u}" style="width:100%;max-height:300px;object-fit:contain;border:1px solid #999">`).join('')}</div>` + br;
+  }
+  imprimir(h);
+}
+
+// ----- Catálogo de conceptos del contrato (precio de venta al cliente) -----
+function vistaConceptos(W) {
+  const C = conceptosObra(), puede = perm('hacer_estimaciones'), T = totalesContrato();
+  const usados = new Set((S.d.est_items || []).map(i => i.concepto_id));
+  let q = '', ft = '';
+  W.innerHTML = `<div class="card"><h2>Catálogo de conceptos del contrato <span class="tag">${C.length}</span><span class="sp"></span>${puede ? `<button class="btn sm" id="ccI">${ic('up', 16)} Cargar Excel</button><button class="btn sm" id="ccN">${ic('plus', 16)} Concepto</button>` : ''}<button class="btn sm" id="ccX">${ic('down', 16)} Excel</button></h2>
+      <div class="xs" style="margin-bottom:10px">Son los conceptos que se le cobran al cliente, con su precio unitario de venta (suministro y mano de obra). Es distinto de la explosión de insumos, que es el material que compramos.</div>
+      <div class="grid g4" style="margin-bottom:10px"><div class="kpi"><div class="l">Ordinario (importe inicial)</div><div class="v">${fMonE(T.inicial)}</div></div><div class="kpi"><div class="l">Adicional</div><div class="v">${fMonE(T.adic)}</div></div><div class="kpi"><div class="l">Extraordinario</div><div class="v">${fMonE(T.extra)}</div></div><div class="kpi hero"><div class="l">Total contratado</div><div class="v">${fMonE(T.total)}</div><div class="s">Incluye modificación: ${fMonE(T.mod)}</div></div></div>
+      <div class="row" style="margin-bottom:8px"><input class="i" id="ccQ" placeholder="Buscar…" style="max-width:300px"><select class="i" id="ccT" style="max-width:200px"><option value="">Todos los tipos</option>${CONC_TIPOS.map(t => `<option>${t}</option>`).join('')}</select></div>
+      <div id="ccL"></div></div><div id="ccImp"></div>`;
+  const pintar = () => {
+    const L = C.filter(c => (!ft || (c.tipo || 'ORDINARIO') === ft) && (!q || (c.clave + ' ' + c.descripcion + ' ' + (c.partida || '') + ' ' + (c.subpartida || '')).toUpperCase().includes(q)));
+    if (!L.length) { $('#ccL').innerHTML = `<div class="empty sm">${C.length ? 'Sin resultados.' : 'Todavía no hay conceptos. Carga el presupuesto del contrato desde Excel.'}</div>`; return; }
+    let gp = null, gs = null, h = '';
+    L.slice(0, 1500).forEach(c => {
+      if ((c.partida || '') !== gp) { gp = c.partida || ''; gs = null; if (gp) h += `<tr class="cap"><td colspan="8">${esc(gp)}</td></tr>`; }
+      if ((c.subpartida || '') !== gs) { gs = c.subpartida || ''; if (gs) h += `<tr class="cap"><td colspan="8" style="font-weight:700;padding-left:22px">${esc(gs)}</td></tr>`; }
+      h += `<tr class="${puede ? 'click' : ''}" data-id="${c.id}"><td class="mono xs">${esc(c.clave)}</td><td class="d">${esc(String(c.descripcion).slice(0, 180))}</td><td>${esc(c.unidad)}</td><td class="n">${fCant(c.cantidad)}</td><td class="n">${fMonE(c.pu)}</td><td class="n">${fMonE(num(c.cantidad) * num(c.pu))}</td><td class="xs">${esc(c.tipo || 'ORDINARIO')}</td><td class="xs">${usados.has(c.id) ? 'estimado' : ''}</td></tr>`;
+    });
+    $('#ccL').innerHTML = `<div class="tw" style="max-height:640px"><table class="t"><tr><th>Clave</th><th>Concepto</th><th>U.M.</th><th class="n">Cantidad</th><th class="n">P.U.</th><th class="n">Importe</th><th>Tipo</th><th></th></tr>${h}</table></div>${L.length > 1500 ? '<div class="xs">Se muestran los primeros 1500; usa el buscador.</div>' : ''}`;
+    if (puede) $$('#ccL tr.click').forEach(tr => tr.onclick = () => editarConcepto((S.d.conceptos || []).find(c => c.id === tr.dataset.id)));
+  };
+  $('#ccQ').oninput = ev => { q = ev.target.value.trim().toUpperCase(); pintar(); };
+  $('#ccT').onchange = ev => { ft = ev.target.value; pintar(); };
+  pintar();
+  $('#ccX').onclick = () => exportar(`Catalogo del contrato ${S.obra.clave}`, [{ name: 'CONCEPTOS', rows: [['Partida', 'Subpartida', 'Clave', 'Concepto', 'U.M.', 'Cantidad', 'P.U.', 'Importe', 'Tipo']].concat(C.map(c => [c.partida || '', c.subpartida || '', c.clave, c.descripcion, c.unidad, num(c.cantidad), num(c.pu), r4(num(c.cantidad) * num(c.pu)), c.tipo || 'ORDINARIO'])), widths: [30, 30, 18, 70, 8, 12, 14, 16, 16], money: [6, 7], wrap: [3] }]);
+  if ($('#ccN')) $('#ccN').onclick = () => editarConcepto(null);
+  if ($('#ccI')) $('#ccI').onclick = () => importarConceptos($('#ccImp'), usados.size > 0);
+}
+function editarConcepto(c) {
+  const usado = c && (S.d.est_items || []).some(i => i.concepto_id === c.id);
+  modal(`<h3 class="mh">${c ? 'Editar concepto' : 'Nuevo concepto'}</h3><div class="grid g2 st">
+      <label class="f">Clave<input class="i" id="kC" value="${esc(c ? c.clave : '')}"></label>
+      <label class="f">Tipo<select class="i" id="kT">${CONC_TIPOS.map(t => `<option ${(c ? c.tipo || 'ORDINARIO' : 'ADICIONAL') === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="f" style="grid-column:1/-1">Concepto<textarea class="i" id="kD" rows="3">${esc(c ? c.descripcion : '')}</textarea></label>
+      <label class="f">Partida<input class="i" id="kP" value="${esc(c ? c.partida || '' : '')}"></label><label class="f">Subpartida / área<input class="i" id="kS" value="${esc(c ? c.subpartida || '' : '')}"></label>
+      <label class="f">Unidad<input class="i" id="kU" value="${esc(c ? c.unidad : '')}"></label><label class="f">Cantidad<input class="i num" id="kQ" value="${c ? num(c.cantidad) : ''}"></label>
+      <label class="f">Precio unitario<input class="i num" id="kPU" value="${c ? num(c.pu) : ''}"></label></div>
+      ${usado ? '<div class="alert warn" style="margin-top:8px">Este concepto ya tiene cantidades estimadas: si cambias el precio, cambian los importes de esas estimaciones.</div>' : ''}
+      <div class="row" style="margin-top:14px">${c && !usado ? '<button class="btn bad" id="kDel">Borrar</button>' : ''}<span class="sp"></span><button class="btn" id="kX">Cancelar</button><button class="btn p" id="kOk">Guardar</button></div>`, (box, close) => {
+    $('#kX', box).onclick = close;
+    if ($('#kDel', box)) $('#kDel', box).onclick = async ev => { await accion(ev.target, () => DB.remove('contrato_conceptos', 'id', c.id)); close(); toast('Concepto borrado'); ir('estimaciones/catalogo'); };
+    $('#kOk', box).onclick = async ev => {
+      const row = { clave: $('#kC', box).value.trim().toUpperCase(), tipo: $('#kT', box).value, descripcion: $('#kD', box).value.trim(), partida: $('#kP', box).value.trim().toUpperCase(), subpartida: $('#kS', box).value.trim().toUpperCase(), unidad: $('#kU', box).value.trim().toUpperCase(), cantidad: num($('#kQ', box).value), pu: num($('#kPU', box).value) };
+      if (!row.clave || !row.descripcion) return toast('Falta clave o concepto');
+      await accion(ev.target, () => c ? DB.update('contrato_conceptos', c.id, row) : DB.insert('contrato_conceptos', [{ ...row, obra_id: S.obra.id, orden: conceptosObra().reduce((m, x) => Math.max(m, num(x.orden)), 0) + 1 }]));
+      close(); toast('Concepto guardado'); ir('estimaciones/catalogo');
+    };
+  });
+}
+// Lee el presupuesto / catálogo de conceptos: formato PEP/PARTIDA (Palace), resumen de estimación (CLAVE/CONCEPTO/U.M./CANT./P.U.) u Opus (Clave/Descripción/Unidad/Cantidad/P.U.)
+function analizarConceptos(sheets) {
+  const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const pick = (row, keys) => row.findIndex(c => keys.some(k => norm(c).startsWith(k)));
+  const limpia = d => String(d ?? '').replace(/\s+/g, ' ').trim();
+  const numO = v => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/[$,\s]/g, '')); return isFinite(n) ? n : null; };
+  for (const sh of sheets) {
+    for (let hr = 0; hr < Math.min(60, sh.rows.length); hr++) {
+      const row = sh.rows[hr] || [];
+      const pPep = row.findIndex(c => norm(c) === 'pep');
+      const cCod = pPep >= 0 ? pPep : pick(row, ['clave', 'codigo', 'cod']);
+      const cDes = pPep >= 0 ? row.findIndex(c => norm(c) === 'partida') : pick(row, ['concepto', 'descripcion', 'partida']);
+      const cUni = pick(row, ['unid', 'um', 'udm']), cCan = pick(row, ['cant']);
+      const cPre = row.findIndex(c => ['pu', 'precio', 'preciounitario', 'punitario', 'costounitario', 'preciou'].includes(norm(c)) || norm(c).startsWith('preciounit'));
+      if (cCod < 0 || cDes < 0 || cUni < 0 || cCan < 0 || cPre < 0) continue;
+      const out = []; let n1 = '', n2 = '', n3 = '', n4 = '', sinClave = 0; const hC = norm(row[cCod]);
+      for (let r = hr + 1; r < sh.rows.length; r++) {
+        const x = sh.rows[r] || []; const cod = String(x[cCod] ?? '').trim(), des = limpia(x[cDes]), um = String(x[cUni] ?? '').trim().toUpperCase().replace(/\.$/, '');
+        if (!cod && !des) continue; if (norm(cod) === hC) continue;
+        if (/^(SUB-?TOTAL|TOTAL|\(-\)|IMPORTE)/i.test(des) || /^(SUB-?TOTAL|TOTAL)/i.test(String(x[cPre] ?? ''))) continue;
+        if (/^#/.test(um) || /^#/.test(String(x[cPre] ?? '')) || /^#/.test(String(x[cCan] ?? ''))) continue;   // celdas con error (#REF!)
+        const q = numO(x[cCan]);
+        if (!um || q === null) { // renglón de agrupación
+          const t = des.toUpperCase(); if (!t) continue;
+          if (pPep >= 0) { if (/^\d+$/.test(cod)) { n1 = t; n2 = n3 = n4 = ''; } else if (/^\d+\.\d+$/.test(cod)) { n2 = t; n3 = n4 = ''; } else if (cod) { n3 = t; n4 = ''; } else n4 = t; }
+          else { if (/^\d+$/.test(cod) || !n1) { n1 = t; n2 = n3 = n4 = ''; } else if (!n2 || /^\d+\.\d+$/.test(cod)) { n2 = t; n3 = n4 = ''; } else n3 = t; }
+          continue;
+        }
+        const pu = numO(x[cPre]) || 0;
+        out.push({ clave: cod || ('SIN-CLAVE-' + String(++sinClave).padStart(3, '0')), descripcion: des.split(/\s+incluye\s*:/i)[0].trim() || des, unidad: um, cantidad: r4(q), pu: r4(pu), partida: [n1, n2].filter(Boolean).join(' › '), subpartida: [n3, n4].filter(Boolean).join(' › ') });
+      }
+      if (out.length) return { hoja: sh.name, fila: hr + 1, rows: out, sinClave };
+    }
+  }
+  throw new Error('No encontré las columnas. El Excel debe tener: Clave (o PEP) / Concepto (o Partida, Descripción) / Unidad / Cantidad / P.U. (o Precio unitario).');
+}
+function importarConceptos(el, hayEstimado) {
+  el.innerHTML = `<div class="card"><h2>Cargar catálogo de conceptos desde Excel</h2>
+    <div class="sm" style="margin-bottom:10px">Sirve el <b>presupuesto del cliente</b> (PEP / PARTIDA / U.M. / CANT. / P.U., como el del Casino), el <b>resumen de una estimación</b> (CLAVE / CONCEPTO / U.M. / CANT. / P.U.) o el <b>presupuesto exportado de Opus</b> (Reportes › Presupuesto › Excel). Se cargan todos los conceptos: suministro y mano de obra.</div>
+    <input type="file" id="ciF" accept=".xlsx,.xlsm" class="i" style="max-width:420px"><div id="ciR" style="margin-top:12px"></div></div>`;
+  el.scrollIntoView({ behavior: 'smooth' });
+  $('#ciF').onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return; $('#ciR').innerHTML = '<div class="sm">Leyendo…</div>';
+    try {
+      const A = analizarConceptos(await XLSXLite.read(await f.arrayBuffer())); const tot = A.rows.reduce((a, r) => a + r.cantidad * r.pu, 0);
+      $('#ciR').innerHTML = `<div class="alert ok">Hoja <b>${esc(A.hoja)}</b> · encabezados en la fila ${A.fila} · <b>${A.rows.length}</b> conceptos · total <b>${fMonE(tot)}</b>${A.sinClave ? ` · ${A.sinClave} sin clave (quedan como SIN-CLAVE-…)` : ''}</div>
+        <div class="tw" style="max-height:320px"><table class="t"><tr><th>Partida</th><th>Subpartida</th><th>Clave</th><th>Concepto</th><th>U.M.</th><th class="n">Cant.</th><th class="n">P.U.</th></tr>${A.rows.slice(0, 150).map(r => `<tr><td class="xs">${esc(r.partida)}</td><td class="xs">${esc(r.subpartida)}</td><td class="mono xs">${esc(r.clave)}</td><td>${esc(r.descripcion.slice(0, 100))}</td><td>${esc(r.unidad)}</td><td class="n">${fCant(r.cantidad)}</td><td class="n">${fMonE(r.pu)}</td></tr>`).join('')}</table></div>
+        <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px">
+          ${hayEstimado ? '' : `<label class="sm row" style="gap:6px"><input type="radio" name="ciM" value="rep" checked> Reemplazar el catálogo (ORDINARIO)</label>`}
+          <label class="sm row" style="gap:6px"><input type="radio" name="ciM" value="ORDINARIO" ${hayEstimado ? 'checked' : ''}> Agregar como ORDINARIO</label>
+          <label class="sm row" style="gap:6px"><input type="radio" name="ciM" value="ADICIONAL"> Agregar como ADICIONAL</label>
+          <label class="sm row" style="gap:6px"><input type="radio" name="ciM" value="EXTRAORDINARIO"> Agregar como EXTRAORDINARIO</label>
+          <span class="sp"></span><button class="btn p" id="ciOk">Cargar ${A.rows.length} conceptos</button></div>
+        ${hayEstimado ? '<div class="xs" style="margin-top:6px">Ya hay estimaciones con cantidades, por eso no se puede reemplazar el catálogo; solo agregar.</div>' : ''}`;
+      $('#ciOk').onclick = async e2 => {
+        const modo = $('input[name=ciM]:checked').value, tipo = modo === 'rep' ? 'ORDINARIO' : modo;
+        if (modo === 'rep' && conceptosObra().length && await confirmar('Reemplazar catálogo', `Se borran los ${conceptosObra().length} conceptos actuales y se cargan los nuevos.`, { ok: 'Reemplazar', peligro: true }) === null) return;
+        await accion(e2.target, async () => {
+          if (modo === 'rep') await DB.remove('contrato_conceptos', 'obra_id', S.obra.id);
+          let ord = modo === 'rep' ? 0 : conceptosObra().reduce((m, x) => Math.max(m, num(x.orden)), 0);
+          await DB.insert('contrato_conceptos', A.rows.map(r => ({ ...r, obra_id: S.obra.id, tipo, orden: ++ord })));
+          await log('contrato_conceptos', null, 'importar', `Catálogo del contrato cargado desde "${f.name}": ${A.rows.length} conceptos (${tipo})`);
+        });
+        toast('Catálogo cargado'); ir('estimaciones/catalogo');
+      };
+    } catch (er) { $('#ciR').innerHTML = `<div class="alert bad">${esc(er.message)}</div>`; }
+  };
+}
+
+// ----- Datos del contrato (para la carátula) -----
+function vistaDatosContrato(W) {
+  const c = cfgEst(), puede = perm('hacer_estimaciones'), dis = puede ? '' : 'disabled';
+  const inp = (id, t, v, cls = '') => `<label class="f">${t}<input class="i ${cls}" id="${id}" value="${esc(v ?? '')}" ${dis}></label>`;
+  W.innerHTML = `<div class="card"><h2>Datos del contrato (salen en la carátula)</h2><div class="grid g3 st">
+      ${inp('dR', 'Cliente (razón social)', c.razon_social)}${inp('dPr', 'Proyecto', c.proyecto)}${inp('dO', 'Obra', c.obra_nombre)}
+      ${inp('dC', 'Contratista', c.contratista)}${inp('dOC', 'Orden de compra / contrato Nº', c.oc)}<label class="f">Moneda<select class="i" id="dM" ${dis}>${['USD', 'DOP', 'MXN', 'EUR'].map(m => `<option ${m === c.moneda ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      ${inp('dMo', '(+) Importe de modificación', num(c.modificacion), 'num')}${inp('dAI', '% anticipo del inicial', num(c.anticipo_pct), 'num')}${inp('dAM', '% anticipo de la modificación', num(c.anticipo_mod_pct), 'num')}
+      ${inp('dAA', '% anticipo del adicional', num(c.anticipo_adic_pct), 'num')}${inp('dFG', '% fondo de garantía', num(c.fondo_pct), 'num')}${inp('dRC', '% retención por cumplimientos', num(c.retencion_pct), 'num')}
+      ${inp('dIm', '% impuesto (ITBIS sobre el monto)', num(c.impuesto_pct), 'num')}${inp('dRI', '% retención del impuesto', num(c.ret_imp_pct), 'num')}</div>
+      <div class="sec-t">Firmas de la carátula</div><div class="grid g3 st">
+      ${inp('fC', 'Contratista (nombre)', c.firmas.contratista)}${inp('fCC', 'Cargo del contratista', c.firmas.contratista_cargo)}${inp('fG', 'Gerente de obra (cliente)', c.firmas.gerente_obra)}
+      ${inp('fD', 'Dirección de obra', c.firmas.direccion)}${inp('fCo', 'Control de obra', c.firmas.control)}${inp('fCt', 'Contraloría de obra', c.firmas.contraloria)}${inp('fGG', 'Gerencia general', c.firmas.gerencia)}</div>
+      <div class="xs" style="margin-top:8px">Los % de aquí son los que toma cada estimación nueva (en cada estimación los puedes cambiar). Importe inicial, adicional y extraordinario salen solos del catálogo de conceptos.</div>
+      ${puede ? '<div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn p" id="dOk">Guardar</button></div>' : ''}</div>`;
+  if ($('#dOk')) $('#dOk').onclick = async ev => {
+    const v = id => $('#' + id).value.trim();
+    const datos = { razon_social: v('dR').toUpperCase(), proyecto: v('dPr').toUpperCase(), obra_nombre: v('dO').toUpperCase(), contratista: v('dC').toUpperCase(), oc: v('dOC'), moneda: $('#dM').value, modificacion: num(v('dMo')), anticipo_pct: num(v('dAI')), anticipo_mod_pct: num(v('dAM')), anticipo_adic_pct: num(v('dAA')), fondo_pct: num(v('dFG')), retencion_pct: num(v('dRC')), impuesto_pct: num(v('dIm')), ret_imp_pct: num(v('dRI')),
+      firmas: { contratista: v('fC').toUpperCase(), contratista_cargo: v('fCC').toUpperCase(), gerente_obra: v('fG').toUpperCase(), direccion: v('fD').toUpperCase(), control: v('fCo').toUpperCase(), contraloria: v('fCt').toUpperCase(), gerencia: v('fGG').toUpperCase() } };
+    const r = (S.d.contrato_config || []).find(x => x.obra_id === S.obra.id);
+    await accion(ev.target, () => r ? DB.update('contrato_config', r.id, { datos }) : DB.insert('contrato_config', [{ obra_id: S.obra.id, datos }]));
+    toast('Datos del contrato guardados'); ir('estimaciones/datos');
+  };
+}
+
+// ----- Costos de la obra: lo cobrado contra lo gastado -----
+function costoManoObra() {
+  return (S.d.nominas || []).filter(n => n.obra_id === S.obra.id).reduce((a, n) => a + ((n.datos && n.datos.filas) || []).reduce((s, f) => s + num(f.impDias) + num(f.impHE), 0), 0);
+}
+function vistaCostos(W) {
+  const T = totalesContrato(), L = estimsObra(), vig = L.filter(estVig), est = sumImp(vig), cob = sumImp(L.filter(e => e.estado === 'pagada'));
+  const B = Object.values(S.B || {}); const presMat = B.reduce((a, b) => a + b.imp_pres, 0), compMat = B.reduce((a, b) => a + b.imp_comp, 0);
+  const usado = B.reduce((a, b) => a + (b.comp ? b.imp_comp / b.comp : b.pu_pres) * Math.max(0, b.sal), 0);
+  const mo = costoManoObra(), costo = compMat + mo, util = est.monto - costo;
+  const C = avancePorCapitulo();
+  const meses = {}; L.filter(estVig).forEach(e => { const k = (e.fecha || '').slice(0, 7); const x = meses[k] || (meses[k] = { est: 0, cob: 0 }); x.est += importesEst(e).monto; if (e.estado === 'pagada') x.cob += importesEst(e).total; });
+  W.innerHTML = `<div class="grid g4" style="margin-bottom:12px">
+      <div class="kpi hero"><div class="l">Contrato con el cliente</div><div class="v">${fMonE(T.total)}</div><div class="s">Estimado ${fPct(est.monto, T.total)} · cobrado ${fMonE(cob.total)}</div></div>
+      <div class="kpi"><div class="l">Material comprado (OC)</div><div class="v">${fMon(compMat)}</div><div class="s">de ${fMon(presMat)} presupuestado · usado en obra ${fMon(usado)}</div></div>
+      <div class="kpi"><div class="l">Mano de obra (nóminas cerradas)</div><div class="v">${fMon(mo)}</div><div class="s">${(S.d.nominas || []).filter(n => n.obra_id === S.obra.id).length} quincenas</div></div>
+      <div class="kpi ${util < 0 ? 'bad' : ''}"><div class="l">Estimado − (material + mano de obra)</div><div class="v">${fMonE(util)}</div><div class="s">${est.monto ? 'Margen ' + Math.round(util / est.monto * 100) + '%' : 'Aún sin estimar'}</div></div></div>
+    ${(S.obra.moneda || 'MXN') !== (cfgEst().moneda || 'USD') ? `<div class="alert warn">Ojo: las compras están en ${esc(S.obra.moneda || 'MXN')} y el contrato en ${esc(cfgEst().moneda)}; el margen mezcla monedas. Pon la misma moneda en la obra y en Datos del contrato.</div>` : ''}
+    <div class="grid g2 st"><div class="card"><h2>Material por capítulo (presupuesto vs comprado)</h2>${Object.keys(C).length ? `<div class="tw"><table class="t"><tr><th>Capítulo</th><th class="n">Presupuesto</th><th class="n">Comprado</th><th class="n">%</th></tr>${Object.entries(C).map(([k, c]) => `<tr class="${c.comp > c.pres + 0.01 ? 'xbad' : ''}"><td>${esc(k)}</td><td class="n">${fMon(c.pres)}</td><td class="n">${fMon(c.comp)}</td><td class="n">${fPct(c.comp, c.pres)}</td></tr>`).join('')}</table></div>` : '<div class="empty sm">Sin explosión de insumos cargada.</div>'}</div>
+      <div class="card"><h2>Estimado y cobrado por mes</h2>${Object.keys(meses).length ? `<div class="tw"><table class="t"><tr><th>Mes</th><th class="n">Estimado</th><th class="n">Cobrado</th></tr>${Object.entries(meses).sort().map(([k, x]) => `<tr><td>${k ? k.slice(5, 7) + '/' + k.slice(0, 4) : '—'}</td><td class="n">${fMonE(x.est)}</td><td class="n">${fMonE(x.cob)}</td></tr>`).join('')}</table></div>` : '<div class="empty sm">Sin estimaciones.</div>'}</div></div>
+    <div class="row"><span class="sp"></span><button class="btn" id="coX">${ic('down', 16)} Descargar Excel</button></div>`;
+  $('#coX').onclick = () => exportar(`Costos ${S.obra.clave} ${fFecha(hoyISO()).replace(/\//g, '-')}`, [
+    { name: 'RESUMEN', rows: [['Concepto', 'Importe'], ['Contrato con el cliente', r4(T.total)], ['Estimado acumulado', r4(est.monto)], ['Cobrado', r4(cob.total)], ['Material presupuestado', r4(presMat)], ['Material comprado (OC)', r4(compMat)], ['Material usado en obra (salidas)', r4(usado)], ['Mano de obra (nóminas cerradas)', r4(mo)], ['Estimado − (material + mano de obra)', r4(util)]], widths: [44, 20], money: [1] },
+    { name: 'MATERIAL POR CAPITULO', rows: [['Capítulo', 'Presupuesto', 'Comprado', '% comprado']].concat(Object.entries(C).map(([k, c]) => [k, r4(c.pres), r4(c.comp), c.pres ? c.comp / c.pres : 0])), widths: [50, 18, 18, 12], money: [1, 2], pct: [3] },
+    { name: 'ESTIMACIONES', rows: [['Nº', 'Tipo', 'Del', 'Al', 'Fecha', 'Monto', 'Amortización', 'Fondo garantía', 'Retención', 'Cargos', 'Importe neto', 'Impuesto', 'Ret. impuesto', 'Total', 'Estado', 'Factura', 'Fecha pago']].concat(L.map(e => { const r = importesEst(e); return [e.nombre, e.tipo, fFecha(e.periodo_ini), fFecha(e.periodo_fin), fFecha(e.fecha), r4(r.monto), r4(r.amort), r4(r.fondo), r4(r.ret), r4(r.cargos), r4(r.neto), r4(r.imp), r4(r.retImp), r4(r.total), (EST_EST[e.estado] || [e.estado])[0], e.factura || '', fFecha(e.fecha_pago)]; })), widths: [8, 14, 11, 11, 11, 15, 14, 14, 12, 12, 15, 13, 13, 15, 12, 14, 11], money: [5, 6, 7, 8, 9, 10, 11, 12, 13] },
+  ]);
+}
+
 VIEWS.mas = V => {
   const mods = misModulos();
   V.innerHTML = `<div class="card" style="padding:0"><div class="list">${mods.map(m => `<div class="it" onclick="location.hash='${m}'"><span class="ib">${ic(MODS[m].ic)}</span><div class="grow t1">${MODS[m].t}</div>›</div>`).join('')}<div class="it" id="masS"><span class="ib">${ic('out')}</span><div class="grow t1">Salir</div></div></div></div>
