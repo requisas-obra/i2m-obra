@@ -2877,11 +2877,12 @@ function listaEst(W) {
       <div class="kpi ${porCobrar.total > 0 ? 'warn' : ''}"><div class="l">Por cobrar (autorizado / facturado)</div><div class="v">${fMonE(porCobrar.total)}</div></div>
       <div class="kpi"><div class="l">Cobrado</div><div class="v">${fMonE(cob.total)}</div><div class="s">Por estimar: ${fMonE(T.total - acum.monto)}</div></div></div>
     ${!hay ? `<div class="alert info">Primero carga el <b>catálogo de conceptos del contrato</b> (los conceptos con su precio de venta al cliente) en la pestaña <a href="#estimaciones/catalogo">Catálogo del contrato</a>.</div>` : ''}
-    <div class="card"><h2>Estimaciones <span class="tag">${L.length}</span><span class="sp"></span>${puede && hay ? `<button class="btn p sm" id="esN">${ic('plus', 16)} Nueva estimación</button>` : ''}</h2>
+    <div class="card"><h2>Estimaciones <span class="tag">${L.length}</span><span class="sp"></span>${puede ? `<button class="btn sm" id="esI">${ic('up', 16)} Cargar de Excel</button>` : ''}${puede && hay ? `<button class="btn p sm" id="esN">${ic('plus', 16)} Nueva estimación</button>` : ''}</h2>
     ${L.length ? `<div class="tw"><table class="t"><tr><th>Nº</th><th>Tipo</th><th>Periodo</th><th>Fecha</th><th class="n">Monto</th><th class="n">Importe neto</th><th class="n">Total a cobrar</th><th>Estado</th></tr>
       ${L.slice().reverse().map(e => { const r = importesEst(e); return `<tr class="click" onclick="location.hash='estimaciones/e:${e.id}'"><td><b>${esc(e.nombre || e.numero)}</b></td><td class="xs">${esc(e.tipo)}</td><td class="xs">${fFecha(e.periodo_ini)} al ${fFecha(e.periodo_fin)}</td><td>${fFecha(e.fecha)}</td><td class="n">${fMonE(r.monto)}</td><td class="n">${fMonE(r.neto)}</td><td class="n"><b>${fMonE(r.total)}</b></td><td>${tag(EST_EST, e.estado)}</td></tr>`; }).join('')}</table></div>`
-      : '<div class="empty sm">Todavía no hay estimaciones.</div>'}</div>`;
+      : '<div class="empty sm">Todavía no hay estimaciones.</div>'}</div><div id="esImp"></div>`;
   if ($('#esN')) $('#esN').onclick = nuevaEst;
+  if ($('#esI')) $('#esI').onclick = () => importarEstimacion($('#esImp'));
 }
 async function nuevaEst() {
   const L = estimsObra(), cfg = cfgEst(), ult = L.filter(estVig).slice(-1)[0];
@@ -3281,6 +3282,139 @@ function importarConceptos(el, hayEstimado) {
         toast('Catálogo cargado'); ir('estimaciones/catalogo');
       };
     } catch (er) { $('#ciR').innerHTML = `<div class="alert bad">${esc(er.message)}</div>`; }
+  };
+}
+
+// ----- Cargar una estimación hecha en Excel (cualquier formato: se eligen las columnas) -----
+const nrmE = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+function fechaXL(v) { // número de Excel, Date o texto dd/mm/aaaa → aaaa-mm-dd
+  if (v == null || v === '') return null;
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + v * 86400000); return d.toISOString().slice(0, 10); }
+  const t = String(v).trim(); let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+  return null;
+}
+// Busca la fila de encabezados y propone qué columna es cada dato
+function detectarColsEst(sh) {
+  const R = sh.rows;
+  for (let hr = 0; hr < Math.min(80, R.length); hr++) {
+    const row = (R[hr] || []).map(nrmE);
+    const iCla = row.findIndex(c => /^(CLAVE|CODIGO|COD\.?|PEP|NO\.?|NUM)$/.test(c) || /^CLAVE/.test(c));
+    const iDes = row.findIndex(c => /^(CONCEPTO|DESCRIPCION|PARTIDA|CONCEPTO DE OBRA)/.test(c));
+    if (iCla < 0 || iDes < 0) continue;
+    // Etiquetas de grupo (fila de arriba, celdas combinadas) arrastradas a la derecha
+    const arriba = (R[hr - 1] || []).map(nrmE), arriba2 = (R[hr - 2] || []).map(nrmE), n = Math.max(row.length, arriba.length);
+    const grupo = []; let g = '';
+    const hayGrupo = arriba.filter(Boolean).length >= 2 && !arriba.some(c => /:$/.test(c));   // fila de grupos (PROYECTO / ESTA ESTIMACIÓN…), no datos de la carátula
+    for (let j = 0; j < n; j++) { if (hayGrupo) { if (arriba[j]) g = arriba[j]; else if (arriba2[j] && !/:$/.test(arriba2[j])) g = arriba2[j]; } grupo[j] = g; }
+    const etiquetas = []; for (let j = 0; j < n; j++) etiquetas[j] = [grupo[j], row[j]].filter(Boolean).join(' · ');
+    const es = (j, re) => re.test(row[j] || '');
+    const cants = []; for (let j = 0; j < n; j++) if (es(j, /^CANT/)) cants.push(j);
+    const pick = re => cants.find(j => re.test(etiquetas[j] || ''));
+    const iEsta = pick(/ESTA ESTIMACION|ESTE PERIODO|DEL PERIODO|EJECUTAD[OA] EN EL PERIODO|ESTIMACION ACTUAL|ESTA EST/) ?? pick(/ESTA|PERIODO/) ?? (cants.length >= 3 ? cants[2] : cants[1]);
+    const iProy = pick(/PROYECTO|CONTRAT|PRESUPUEST|ORIGINAL|CATALOGO/) ?? cants[0];
+    const iPU = row.findIndex(c => /^(P\.? ?U\.?|PRECIO|PRECIO UNITARIO|P\. UNITARIO|COSTO UNITARIO)$/.test(c) || /^PRECIO UNIT/.test(c));
+    const iUM = row.findIndex(c => /^(U\.? ?M\.?|UNIDAD|UNID\.?|UND\.?)$/.test(c));
+    return { hr, etiquetas, cols: { clave: iCla, desc: iDes, um: iUM, proy: iProy ?? -1, pu: iPU, esta: iEsta ?? -1 } };
+  }
+  return null;
+}
+// Datos de la estimación que vienen arriba (Nº, tipo, periodo, fecha, semana)
+function metaEst(sh, hr) {
+  const R = sh.rows, out = {};
+  for (let r = 0; r < Math.min(hr, R.length); r++) {
+    const row = R[r] || [], up = row.map(nrmE);
+    up.forEach((c, j) => {
+      const val = () => { // valor a la derecha o, si no hay, en la fila de abajo
+        for (let k = j + 1; k < Math.min(row.length, j + 4); k++) if (row[k] !== '' && row[k] != null && !/:$/.test(String(row[k]).trim())) return row[k];
+        const ab = R[r + 1] || []; return ab[j];
+      };
+      if (/^ESTIMACION ?(N[O°º.]*)?:?$/.test(c) && out.numero == null) out.numero = val();
+      else if (/^TIPO:?$/.test(c) && !out.tipo) out.tipo = val();
+      else if (/^PERIODO/.test(c) && !out.ini) { const ab = R[r + 1] || []; const cand = [row[j + 1], ab[j], row[j + 2], ab[j + 1]]; const fechas = (row.slice(j + 1).concat(ab.slice(j))).map(fechaXL).filter(Boolean); if (fechas.length) { out.ini = fechas[0]; out.fin = fechas[1] || null; } else if (cand[0]) out.ini = fechaXL(cand[0]); }
+      else if (/^FECHA( DE ESTIMACION)?:?$/.test(c) && !out.fecha) out.fecha = fechaXL(val());
+      else if (/^SEMANA/.test(c) && !out.semana) out.semana = num(val()) || null;
+    });
+  }
+  if (out.tipo) { const t = nrmE(out.tipo); out.tipo = /ADIC/.test(t) ? 'ADICIONAL' : /EXTRA/.test(t) ? 'EXTRAORDINARIA' : 'ORDINARIA'; }
+  return out;
+}
+function importarEstimacion(el) {
+  el.innerHTML = `<div class="card"><h2>${ic('up')} Cargar una estimación hecha en Excel</h2>
+    <div class="sm" style="margin-bottom:10px">Sube el Excel de la estimación (el resumen con CLAVE / CONCEPTO / U.M. / CANT. / P.U. y las columnas de ACUMULADO ANTERIOR, ESTA ESTIMACIÓN…). Como cada cliente usa su formato, la página propone las columnas y tú las corriges si hace falta. Se toman las <b>cantidades de esta estimación</b>.</div>
+    <input type="file" id="ieF" accept=".xlsx,.xlsm" class="i" style="max-width:420px"><div id="ieR" style="margin-top:12px"></div></div>`;
+  el.scrollIntoView({ behavior: 'smooth' });
+  $('#ieF').onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return; $('#ieR').innerHTML = '<div class="sm">Leyendo…</div>';
+    let sheets; try { sheets = await XLSXLite.read(await f.arrayBuffer()); } catch (er) { $('#ieR').innerHTML = `<div class="alert bad">No pude leer el archivo: ${esc(er.message)}</div>`; return; }
+    const cand = sheets.map((sh, i) => ({ i, sh, d: detectarColsEst(sh) })).filter(x => x.d);
+    if (!cand.length) { $('#ieR').innerHTML = '<div class="alert bad">No encontré una hoja con columnas CLAVE y CONCEPTO (o DESCRIPCIÓN / PARTIDA).</div>'; return; }
+    // la hoja con más renglones con cantidad de esta estimación
+    const cuenta = x => x.sh.rows.slice(x.d.hr + 1).filter(r => num(r[x.d.cols.esta]) > 0).length;
+    cand.sort((a, b) => cuenta(b) - cuenta(a));
+    let H = cand[0], C = { ...H.d.cols }, M = metaEst(H.sh, H.d.hr);
+    const pintar = () => {
+      const sh = H.sh, et = H.d.etiquetas;
+      const opts = sel => `<option value="-1">— ninguna —</option>${et.map((t, j) => t ? `<option value="${j}" ${j === sel ? 'selected' : ''}>${String.fromCharCode(65 + (j % 26))}${j >= 26 ? '+' : ''} · ${esc(t)}</option>` : '').join('')}`;
+      // renglones de conceptos con lo elegido
+      const filas = []; const C2 = conceptosObra();
+      for (let r = H.d.hr + 1; r < sh.rows.length; r++) {
+        const x = sh.rows[r] || []; const cla = String(x[C.clave] ?? '').trim(), des = String(x[C.desc] ?? '').replace(/\s+/g, ' ').trim();
+        const um = C.um >= 0 ? String(x[C.um] ?? '').trim().toUpperCase().replace(/\.$/, '') : '';
+        const q = C.esta >= 0 ? num(x[C.esta]) : 0;
+        if (!des || (C.um >= 0 && !um) || /^(SUB-?TOTAL|TOTAL)/i.test(des) || /^#/.test(um)) continue;
+        filas.push({ cla, des, um, q, proy: C.proy >= 0 ? num(x[C.proy]) : 0, pu: C.pu >= 0 ? num(x[C.pu]) : 0 });
+      }
+      // empatar con el catálogo del contrato: por clave (y descripción si la clave se repite)
+      const usados = new Set();
+      filas.forEach(fl => {
+        const mismos = C2.filter(c => c.clave === fl.cla && !usados.has(c.id));
+        let c = mismos.length === 1 ? mismos[0] : mismos.find(c => nrmE(c.descripcion).slice(0, 40) === nrmE(fl.des).slice(0, 40)) || mismos[0];
+        if (!c && fl.cla === '') c = C2.find(k => !usados.has(k.id) && nrmE(k.descripcion).slice(0, 50) === nrmE(fl.des).slice(0, 50));
+        fl.c = c || null; if (c) usados.add(c.id);
+      });
+      const conQ = filas.filter(f => f.q > 0), sinCat = conQ.filter(f => !f.c), monto = conQ.reduce((a, f) => a + f.q * (f.c ? num(f.c.pu) : f.pu), 0);
+      $('#ieR').innerHTML = `${cand.length > 1 ? `<label class="f" style="max-width:320px">Hoja<select class="i" id="ieH">${cand.map((x, k) => `<option value="${k}" ${x === H ? 'selected' : ''}>${esc(x.sh.name)}</option>`).join('')}</select></label>` : `<div class="sm">Hoja <b>${esc(H.sh.name)}</b> · encabezados en la fila ${H.d.hr + 1}</div>`}
+        <div class="sec-t">Columnas (corrígelas si tu formato es distinto)</div>
+        <div class="grid g3 st">${[['clave', 'Clave'], ['desc', 'Concepto'], ['um', 'Unidad'], ['proy', 'Cantidad del proyecto'], ['pu', 'Precio unitario'], ['esta', 'CANTIDAD DE ESTA ESTIMACIÓN']].map(([k, t]) => `<label class="f">${t}<select class="i ieC" data-k="${k}" ${k === 'esta' ? 'style="border-color:var(--brand)"' : ''}>${opts(C[k])}</select></label>`).join('')}</div>
+        <div class="sec-t">Datos de la estimación</div>
+        <div class="grid g4 st"><label class="f">Estimación Nº<input class="i" id="ieN" value="${esc(M.numero ?? '')}"></label>
+          <label class="f">Tipo<select class="i" id="ieT">${EST_TIPOS.map(t => `<option ${t === (M.tipo || 'ORDINARIA') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+          <label class="f">Periodo del<input class="i" type="date" id="ieI" value="${esc(M.ini || '')}"></label><label class="f">Al<input class="i" type="date" id="ieFi" value="${esc(M.fin || '')}"></label>
+          <label class="f">Fecha de estimación<input class="i" type="date" id="ieD" value="${esc(M.fecha || hoyISO())}"></label><label class="f">Semana<input class="i num" id="ieS" value="${esc(M.semana || '')}"></label>
+          <label class="f">Estado<select class="i" id="ieE">${Object.entries(EST_EST).filter(([k]) => k !== 'cancelada').map(([k, v]) => `<option value="${k}" ${k === 'borrador' ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label></div>
+        <div class="alert ${conQ.length ? 'ok' : 'warn'}" style="margin-top:10px">${filas.length} conceptos leídos · <b>${conQ.length}</b> con cantidad en esta estimación · monto ${fMonE(monto)}${sinCat.length ? ` · <b>${sinCat.length} no están en el catálogo del contrato</b>` : ''}</div>
+        ${sinCat.length ? `<label class="sm row" style="gap:6px"><input type="checkbox" id="ieAdd" checked> Agregar al catálogo los ${sinCat.length} conceptos que no están (con su cantidad de proyecto y precio del Excel)</label>` : ''}
+        ${!C2.length ? '<div class="alert info">Tu catálogo del contrato está vacío: los conceptos de este Excel se van a dar de alta en el catálogo con la cantidad del proyecto y el precio unitario.</div>' : ''}
+        <div class="tw" style="max-height:300px;margin-top:8px"><table class="t"><tr><th>Clave</th><th>Concepto</th><th>U.M.</th><th class="n">Proyecto</th><th class="n">P.U.</th><th class="n">Esta estimación</th><th>Catálogo</th></tr>
+          ${(conQ.length ? conQ : filas).slice(0, 120).map(fl => `<tr class="${fl.c ? '' : 'xbad'}"><td class="mono xs">${esc(fl.cla)}</td><td>${esc(fl.des.slice(0, 90))}</td><td>${esc(fl.um)}</td><td class="n">${fCant(fl.proy)}</td><td class="n">${fMonE(fl.pu)}</td><td class="n"><b>${fCant(fl.q)}</b></td><td class="xs">${fl.c ? '✓' : 'nuevo'}</td></tr>`).join('')}</table></div>
+        <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn p" id="ieOk" ${conQ.length || filas.length ? '' : 'disabled'}>Crear estimación con ${conQ.length} conceptos</button></div>`;
+      if ($('#ieH')) $('#ieH').onchange = e2 => { H = cand[+e2.target.value]; C = { ...H.d.cols }; M = metaEst(H.sh, H.d.hr); pintar(); };
+      $$('.ieC').forEach(s => s.onchange = () => { C[s.dataset.k] = +s.value; pintar(); });
+      $('#ieOk').onclick = async e2 => {
+        const agregar = !C2.length || ($('#ieAdd') && $('#ieAdd').checked);
+        const faltan = agregar ? filas.filter(fl => !fl.c) : [];
+        const nombre = String($('#ieN').value || '').trim();
+        const numero = (estimsObra().reduce((m, x) => Math.max(m, num(x.numero)), 0)) + 1;
+        const cfg = cfgEst(), tipo = $('#ieT').value;
+        const est = await accion(e2.target, async () => {
+          if (faltan.length) {
+            let ord = conceptosObra().reduce((m, x) => Math.max(m, num(x.orden)), 0); let sc = 0;
+            const nuevos = await DB.insert('contrato_conceptos', faltan.map(fl => ({ obra_id: S.obra.id, orden: ++ord, clave: fl.cla || ('SIN-CLAVE-' + String(++sc).padStart(3, '0')), descripcion: fl.des, unidad: fl.um, cantidad: r4(fl.proy), pu: r4(fl.pu), tipo: tipoConc(tipo), partida: '', subpartida: '' })));
+            faltan.forEach((fl, k) => fl.c = nuevos[k]);
+          }
+          const [e] = await DB.insert('estimaciones', [{ obra_id: S.obra.id, numero, nombre: nombre || numero + 'N', tipo, periodo_ini: $('#ieI').value || null, periodo_fin: $('#ieFi').value || null, fecha: $('#ieD').value || hoyISO(), semana: num($('#ieS').value) || semanaDe($('#ieD').value || hoyISO()),
+            descripcion: cfg.obra_nombre, estado: 'borrador', anticipo_pct: num(cfg.anticipo_pct), fondo_pct: num(cfg.fondo_pct), retencion_pct: num(cfg.retencion_pct), cargos: 0, impuesto_pct: num(cfg.impuesto_pct), ret_imp_pct: num(cfg.ret_imp_pct), fotos: [], creado_por: S.me.id }]);
+          const its = {}; filas.filter(fl => fl.q > 0 && fl.c).forEach(fl => its[fl.c.id] = (its[fl.c.id] || 0) + fl.q);
+          if (Object.keys(its).length) await DB.insert('est_items', Object.entries(its).map(([cid, q]) => ({ estimacion_id: e.id, obra_id: S.obra.id, concepto_id: cid, cantidad: r4(q), generador: [] })));
+          const estado = $('#ieE').value; if (estado !== 'borrador') await DB.update('estimaciones', e.id, { estado });
+          await log('estimaciones', e.id, 'importar', `Estimación ${e.nombre} cargada desde "${f.name}" (${Object.keys(its).length} conceptos${faltan.length ? ', ' + faltan.length + ' conceptos nuevos en el catálogo' : ''})`);
+          return e;
+        });
+        toast('Estimación cargada'); location.hash = 'estimaciones/e:' + est.id;
+      };
+    };
+    pintar();
   };
 }
 
