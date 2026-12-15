@@ -57,6 +57,13 @@ function confirmar(titulo, texto, { ok = 'Aceptar', peligro = false, pedir = nul
 
 // Íconos (trazo simple)
 const ICONS = {
+  thup: '<path d="M7 10v11H3V10h4Z"/><path d="M7 10l4-7a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 21H7"/>',
+  thdn: '<path d="M7 14V3H3v11h4Z"/><path d="M7 14l4 7a2 2 0 0 0 3-2l-1-5h6a2 2 0 0 0 2-2.3l-1.3-7A2 2 0 0 0 17.7 3H7"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
+  print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  xls: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 8 8 8M16 8l-8 8"/>',
+  pie: '<path d="M12 3v9h9a9 9 0 1 1-9-9Z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15Z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   clip: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/>',
@@ -533,6 +540,8 @@ function contadores() {
 }
 function pintarNav() {
   const mods = misModulos(), c = contadores();
+  const qa = [['inicio', 'home', 'Inicio'], [mods.includes('balance') ? 'balance' : mods.includes('reportes') ? 'reportes' : 'inicio', 'pie', 'Tablero: balance vs presupuesto'], [mods.includes('usuarios') ? 'usuarios' : mods.includes('proyectos') && S.obra ? 'proyectos/' + S.obra.id : 'inicio', 'gear', 'Configuración: obra, usuarios y permisos']];
+  if ($('#qa')) $('#qa').innerHTML = qa.map(([h, i, t], k) => `<a href="#${h}" class="q${k}" aria-label="${t}" data-tip="${t}">${ic(i, 22)}</a>`).join('');
   $('#nav').innerHTML = navGrupos(mods, c) + `<a href="#" id="navSalir">${ic('out')}<span>Salir</span></a>`;
   $$('#nav .ngh').forEach(b => b.onclick = () => { const g = b.parentElement, ab = !g.classList.contains('ab'); g.classList.toggle('ab', ab); S._navAb[b.dataset.g] = ab; });
   $('#navSalir').onclick = e => { e.preventDefault(); salir(); };
@@ -592,7 +601,7 @@ function formObra(obra) {
       <datalist id="proyectos">${[...new Set(S.d.obras.map(o => o.proyecto).filter(Boolean))].map(p => `<option>${esc(p)}</option>`).join('')}</datalist>
       <label class="f">Nombre de la obra / alcance del contrato<input class="i" id="oN" value="${esc(obra ? obra.nombre : '')}" placeholder="INSTALACIONES ELÉCTRICAS TORRE A"></label>
       <label class="f">Clave corta<input class="i" id="oC" value="${esc(obra ? obra.clave : '')}" placeholder="Se llena con el contrato"></label>
-      <label class="f">Monto del contrato<input class="i num" id="oMo" inputmode="decimal" value="${esc(obra && obra.monto_contrato != null ? obra.monto_contrato : '')}" placeholder="0.00"></label>
+      <label class="f">Monto del contrato <span class="xs">(se llena solo al subir el presupuesto)</span><input class="i num" id="oMo" inputmode="decimal" value="${esc(obra && obra.monto_contrato != null ? obra.monto_contrato : '')}" placeholder="Se jala del presupuesto"></label>
       <label class="f">Cliente<input class="i" id="oCl" value="${esc(obra ? obra.cliente || '' : '')}"></label>
       <label class="f">Ubicación / dirección<input class="i" id="oU" value="${esc(obra ? obra.ubicacion || '' : '')}" placeholder="Tulum, Q. Roo"></label>
       <label class="f">Inicio<input class="i" type="date" id="oFi" value="${esc(obra ? obra.fecha_inicio || '' : '')}"></label>
@@ -1062,6 +1071,12 @@ async function guardarConceptos(rows, modo, fuente) {
   let ord = modo === 'rep' ? 0 : conceptosObra().reduce((m, x) => Math.max(m, num(x.orden)), 0);
   if (rows.length) await DB.insert('contrato_conceptos', rows.map(r => ({ clave: r.clave, descripcion: r.descripcion, unidad: r.unidad, cantidad: r.cantidad, pu: r.pu, partida: r.partida, subpartida: r.subpartida, obra_id: S.obra.id, tipo, orden: ++ord })));
   await log('contrato_conceptos', null, 'importar', `Catálogo del contrato cargado desde "${fuente}": ${rows.length} conceptos (${tipo})`);
+  if (tipo === 'ORDINARIO') {   // el monto del contrato se jala solo del presupuesto (conceptos ordinarios)
+    const tNuevo = rows.reduce((a, r) => a + num(r.cantidad) * num(r.pu), 0);
+    const tAntes = modo === 'rep' ? 0 : conceptosObra().filter(c => (c.tipo || 'ORDINARIO') === 'ORDINARIO').reduce((a, c) => a + num(c.cantidad) * num(c.pu), 0);
+    const m = Math.round((tAntes + tNuevo) * 100) / 100;
+    const o = await DB.update('obras', S.obra.id, { monto_contrato: m }); S.obra = o || { ...S.obra, monto_contrato: m };
+  }
 }
 
 // ===== PROYECTOS: alta de la obra, sus datos, el encargado y EL presupuesto (uno solo para toda la página) =====
@@ -1156,7 +1171,7 @@ async function leerPresupuestoProyecto(files, o) {
         <div class="card" style="margin:0;padding:12px"><label class="sm row" style="gap:6px"><input type="checkbox" id="pjUC" ${CO ? 'checked' : 'disabled'}> <b>Catálogo del contrato</b></label>
           ${CO ? `<div class="sm" style="margin:6px 0">${CO.length} conceptos · total <b>${fMon(totC)}</b></div>
             ${hayEst ? `<div class="alert warn xs">Esta obra ya tiene estimaciones con cantidades, así que el catálogo no se puede reemplazar. Los conceptos se agregan como <select class="i" id="pjCT" style="width:auto;display:inline-block"><option>ADICIONAL</option><option>EXTRAORDINARIO</option><option>ORDINARIO</option></select></div>` : `<div class="xs">Reemplaza el catálogo actual (${conceptosObra().length} conceptos).</div>`}
-            <label class="sm row" style="gap:6px;margin-top:6px"><input type="checkbox" id="pjMo" ${o.monto_contrato == null || o.monto_contrato === '' || !num(o.monto_contrato) ? 'checked' : ''}> Poner monto del contrato = ${fMon(totC)}</label>
+            <div class="xs" style="margin-top:6px">${hayEst ? 'El monto del contrato se actualiza solo si los agregas como ORDINARIO.' : `El monto del contrato se actualiza solo: <b>${fMon(totC)}</b>${num(o.monto_contrato) ? ` (antes ${fMon(o.monto_contrato)})` : ''}.`}</div>
             <details style="margin-top:6px"><summary class="xs">Ver conceptos</summary>${tabla(['Partida', 'Clave', 'Concepto', 'U.M.', 'Cant.', 'P.U.'], CO.slice(0, 120).map(r => `<tr><td class="xs">${esc(r.partida)}</td><td class="mono xs">${esc(r.clave)}</td><td class="xs">${esc(r.descripcion.slice(0, 90))}</td><td>${esc(r.unidad)}</td><td class="n">${fCant(r.cantidad)}</td><td class="n">${fMon(r.pu)}</td></tr>`))}</details>` : '<div class="xs">Este archivo no trae precios de venta por concepto.</div>'}
         </div>
         <div class="card" style="margin:0;padding:12px"><label class="sm row" style="gap:6px"><input type="checkbox" id="pjUE" ${EX ? 'checked' : 'disabled'}> <b>Explosión de insumos</b></label>
@@ -1173,11 +1188,10 @@ async function leerPresupuestoProyecto(files, o) {
       if (!usaC && !usaE) return toast('Marca qué quieres guardar');
       const quita = [usaC && !hayEst && conceptosObra().length ? `${conceptosObra().length} conceptos del catálogo` : '', usaE && S.d.presupuesto.length ? `${S.d.presupuesto.length} renglones de la explosión` : ''].filter(Boolean);
       if (quita.length && await confirmar('Reemplazar presupuesto', `Se reemplazan ${quita.join(' y ')} de ${o.nombre} por lo que acabas de cargar.`, { ok: 'Reemplazar', peligro: true }) === null) return;
-      const ponMonto = usaC && $('#pjMo') && $('#pjMo').checked, tipo = hayEst ? ($('#pjCT') ? $('#pjCT').value : 'ADICIONAL') : 'rep';
+      const tipo = hayEst ? ($('#pjCT') ? $('#pjCT').value : 'ADICIONAL') : 'rep';
       await accion(ev.target, async () => {
         if (usaE) await guardarExplosion(filasEx(), true, fuente);
         if (usaC) await guardarConceptos(CO, tipo, fuente);
-        if (ponMonto) { const m = Math.round(totC * 100) / 100; S.obra = await DB.update('obras', o.id, { monto_contrato: m }) || { ...S.obra, monto_contrato: m }; }
       });
       toast('Presupuesto del proyecto guardado'); irA('proyectos/' + o.id);
     };
@@ -1413,9 +1427,11 @@ function tablaGrid(el, cfg) {
   const B = $('#' + cfg.id + 'B');
   const pintarTool = () => {
     const r = cfg.rows.find(x => cfg.key(x) === st.sel) || null;
-    $('#' + cfg.id + 'T').innerHTML = cfg.toolbar.filter(b => !b.puede || b.puede()).map((b, k) => { const ok = !b.req || (r && (!b.en || b.en(r))); return `<button class="gtb ${b.c || ''}" data-k="${k}" title="${esc(b.t)}${b.req && !r ? ' (selecciona un renglón)' : ''}" ${ok ? '' : 'disabled'}>${ic(b.ic, 18)}<span>${esc(b.t)}</span></button>`; }).join('');
+    $('#' + cfg.id + 'T').innerHTML = cfg.toolbar.filter(b => !b.puede || b.puede()).map((b, k) => { const ok = !b.req || (r && (!b.en || b.en(r))); return `<button class="gtb ${b.c || ''}" data-k="${k}" aria-label="${esc(b.t)}" data-tip="${esc(b.t)}${b.req && !r ? ' · selecciona un renglón' : ''}" ${ok ? '' : 'disabled'}>${ic(b.ic, 19)}</button>`; }).join('') + (cfg.toolbar.length ? `<span class="gtsel xs">${r ? 'Seleccionado: <b>' + esc(cfg.nombreSel ? cfg.nombreSel(r) : '') + '</b>' : 'Da clic en un renglón para activar los botones'}</span>` : '');
     const lista = cfg.toolbar.filter(b => !b.puede || b.puede());
     $$('#' + cfg.id + 'T [data-k]').forEach(x => x.onclick = e => lista[+x.dataset.k].fn(r, e.currentTarget));
+    const xb = document.createElement('button'); xb.className = 'gtb c-xls'; xb.setAttribute('data-tip', 'Descargar a Excel lo filtrado'); xb.setAttribute('aria-label', 'Excel'); xb.innerHTML = ic('xls', 19); xb.onclick = () => $('#' + cfg.id + 'X').click();
+    const sel = $('#' + cfg.id + 'T .gtsel'); $('#' + cfg.id + 'T').insertBefore(xb, sel);
   };
   const pintar = () => {
     const R = filtrar(), n = R.length, pags = Math.max(1, Math.ceil(n / st.per)); st.page = Math.min(Math.max(1, st.page), pags);
@@ -1460,7 +1476,7 @@ function tablaOC(V, porReq) {
   const todas = S.d.ordenes_compra.slice();
   const rq = o => byId('requisiciones', o.req_id) || {};
   tablaGrid(V, {
-    id: 'gOC', titulo: 'Órdenes de compra', rows: todas, key: o => o.id, sort: 'folio', dir: -1, fecha: o => o.fecha,
+    id: 'gOC', titulo: 'Órdenes de compra', rows: todas, key: o => o.id, nombreSel: o => `${o.folio} · ${o.proveedor || ''} · ${fMon(ocTotal(o.id))}`, sort: 'folio', dir: -1, fecha: o => o.fecha,
     arriba: `<div class="tabs"><button class="on">Órdenes de compra</button><button onclick="location.hash='oc/proveedores'">Proveedores</button></div>${can.crearOC() && porReq.length ? `<div class="alert info" style="margin-bottom:10px">Hay <b>${porReq.length}</b> requisas listas para comprar: usa <b>Nueva desde requisa</b>.</div>` : ''}`,
     abrir: o => { location.hash = 'oc/' + o.id; },
     clase: o => o.excede && o.estado === 'por_autorizar' ? 'gx' : '',
@@ -1482,15 +1498,15 @@ function tablaOC(V, porReq) {
       { k: 'imp', t: 'Importe', w: 110, tipo: 'mon', v: o => r4(ocTotal(o.id)) },
     ],
     toolbar: [
-      { ic: 'plus', t: 'Nueva desde requisa', c: 'ok', puede: () => can.crearOC(), fn: () => { if (!porReq.length) return toast('No hay requisas listas para comprar'); modal(`<h3 class="mh">Nueva orden de compra</h3><div class="sm" style="margin-bottom:8px">Elige la requisa a comprar:</div><div class="list">${porReq.slice().reverse().map(r => `<div class="it" onclick="location.hash='oc/nueva:${r.id}'"><div class="grow"><div class="t1">${esc(r.folio)} · ${esc(r.frente || '')}</div><div class="xs">${fFecha(r.fecha || r.creada)}</div></div></div>`).join('')}</div>`, (b, close) => b.querySelectorAll('.it').forEach(x => x.addEventListener('click', close))); } },
-      { ic: 'file', t: 'Ver detalle', req: true, fn: o => { location.hash = 'oc/' + o.id; } },
-      { ic: 'check', t: 'Autorizar', c: 'ok', req: true, puede: () => can.algunaAutOC(), en: o => o.estado === 'por_autorizar' && can.autorizarOC(o), fn: (o, b) => cambiarOC(o, b, { estado: 'autorizada', autorizada_por: S.me.id, autorizada_en: new Date().toISOString() }, 'autorizada', 'oc') },
-      { ic: 'x', t: 'Rechazar', c: 'bad', req: true, puede: () => can.algunaAutOC(), en: o => o.estado === 'por_autorizar' && can.autorizarOC(o), fn: async o => { const m = await confirmar('Rechazar orden de compra', `OC ${o.folio}. Compras podrá corregirla y volver a enviarla.`, { ok: 'Rechazar', peligro: true, pedir: 'Motivo' }); if (m === null) return; cambiarOC(o, null, { estado: 'rechazada', motivo_rechazo: m, autorizada_por: S.me.id, autorizada_en: new Date().toISOString() }, 'rechazada', 'oc'); } },
-      { ic: 'send', t: 'Enviar a autorización', req: true, puede: () => can.crearOC(), en: o => ['borrador', 'rechazada'].includes(o.estado), fn: (o, b) => cambiarOC(o, b, { estado: 'por_autorizar', motivo_rechazo: null }, 'enviada a autorización', 'oc') },
-      { ic: 'edit', t: 'Editar', req: true, puede: () => can.crearOC(), en: o => ['borrador', 'rechazada'].includes(o.estado), fn: o => { location.hash = 'oc/editar:' + o.id; } },
-      { ic: 'truck', t: 'Recibir material', req: true, puede: () => can.almacen(), en: o => ['autorizada', 'recibida_parcial'].includes(o.estado), fn: o => { location.hash = 'almacen/recibir/' + o.id; } },
-      { ic: 'report', t: 'Imprimir / PDF', req: true, fn: o => imprimirOC(o) },
-      { ic: 'alert', t: 'Cancelar OC', c: 'bad', req: true, puede: () => can.crearOC(), en: o => ['borrador', 'por_autorizar', 'rechazada'].includes(o.estado), fn: async o => { if (await confirmar('Cancelar orden de compra', `OC ${o.folio}: queda cancelada y sus cantidades vuelven a quedar pendientes en la requisa.`, { ok: 'Cancelar OC', peligro: true }) === null) return; cambiarOC(o, null, { estado: 'cancelada' }, 'cancelada', 'oc'); } },
+      { ic: 'plus', t: 'Nueva OC desde requisa', c: 'c-new', puede: () => can.crearOC(), fn: () => { if (!porReq.length) return toast('No hay requisas listas para comprar'); modal(`<h3 class="mh">Nueva orden de compra</h3><div class="sm" style="margin-bottom:8px">Elige la requisa a comprar:</div><div class="list">${porReq.slice().reverse().map(r => `<div class="it" onclick="location.hash='oc/nueva:${r.id}'"><div class="grow"><div class="t1">${esc(r.folio)} · ${esc(r.frente || '')}</div><div class="xs">${fFecha(r.fecha || r.creada)}</div></div></div>`).join('')}</div>`, (b, close) => b.querySelectorAll('.it').forEach(x => x.addEventListener('click', close))); } },
+      { ic: 'list', t: 'Ver detalle', c: 'c-ver', req: true, fn: o => { location.hash = 'oc/' + o.id; } },
+      { ic: 'thup', t: 'Autorizar OC', c: 'c-aut', req: true, puede: () => can.algunaAutOC(), en: o => o.estado === 'por_autorizar' && can.autorizarOC(o), fn: (o, b) => cambiarOC(o, b, { estado: 'autorizada', autorizada_por: S.me.id, autorizada_en: new Date().toISOString() }, 'autorizada', 'oc') },
+      { ic: 'thdn', t: 'Rechazar OC', c: 'c-rec', req: true, puede: () => can.algunaAutOC(), en: o => o.estado === 'por_autorizar' && can.autorizarOC(o), fn: async o => { const m = await confirmar('Rechazar orden de compra', `OC ${o.folio}. Compras podrá corregirla y volver a enviarla.`, { ok: 'Rechazar', peligro: true, pedir: 'Motivo' }); if (m === null) return; cambiarOC(o, null, { estado: 'rechazada', motivo_rechazo: m, autorizada_por: S.me.id, autorizada_en: new Date().toISOString() }, 'rechazada', 'oc'); } },
+      { ic: 'send', t: 'Enviar a autorización', c: 'c-env', req: true, puede: () => can.crearOC(), en: o => ['borrador', 'rechazada'].includes(o.estado), fn: (o, b) => cambiarOC(o, b, { estado: 'por_autorizar', motivo_rechazo: null }, 'enviada a autorización', 'oc') },
+      { ic: 'edit', t: 'Editar OC', c: 'c-edi', req: true, puede: () => can.crearOC(), en: o => ['borrador', 'rechazada'].includes(o.estado), fn: o => { location.hash = 'oc/editar:' + o.id; } },
+      { ic: 'truck', t: 'Recibir material', c: 'c-rcb', req: true, puede: () => can.almacen(), en: o => ['autorizada', 'recibida_parcial'].includes(o.estado), fn: o => { location.hash = 'almacen/recibir/' + o.id; } },
+      { ic: 'print', t: 'Imprimir / PDF', c: 'c-imp', req: true, fn: o => imprimirOC(o) },
+      { ic: 'x', t: 'Cancelar OC', c: 'c-can', req: true, puede: () => can.crearOC(), en: o => ['borrador', 'por_autorizar', 'rechazada'].includes(o.estado), fn: async o => { if (await confirmar('Cancelar orden de compra', `OC ${o.folio}: queda cancelada y sus cantidades vuelven a quedar pendientes en la requisa.`, { ok: 'Cancelar OC', peligro: true }) === null) return; cambiarOC(o, null, { estado: 'cancelada' }, 'cancelada', 'oc'); } },
     ],
   });
 }

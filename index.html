@@ -76,6 +76,22 @@ table.g td .tag{font-size:11px;padding:1px 7px}
 .gfoot .gbtn.xl{color:var(--ok)}
 .gpg{width:48px!important;padding:3px 6px!important;height:auto!important;text-align:center;display:inline-block}
 .gper2{width:auto!important;padding:3px 6px!important;height:auto!important;display:inline-block}
+
+/* accesos rápidos (Helios) */
+#qa{display:flex;gap:8px;padding:0 18px 10px}
+#qa a{flex:1;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;position:relative}
+#qa a.q0{background:#3a86c8}#qa a.q1{background:#f29d1c}#qa a.q2{background:#e0533d}
+#qa a:hover{filter:brightness(1.1)}
+/* barra de botones: cuadros de color */
+.gtool{align-items:center}
+.gtb{width:42px;height:40px;padding:0;justify-content:center;border:0;color:#fff!important;position:relative;border-radius:8px}
+.gtb.c-new{background:#3aa655}.gtb.c-ver{background:#2f7fc1}.gtb.c-aut{background:#1f6fb2}.gtb.c-rec{background:#d9534f}
+.gtb.c-env{background:#17a2b8}.gtb.c-edi{background:#8e5bb5}.gtb.c-rcb{background:#3c3f46}.gtb.c-imp{background:#6c757d}
+.gtb.c-can{background:#a8323a}.gtb.c-xls{background:#1d7a45}
+.gtb:disabled{background:#c9c9c9!important;opacity:.55}
+.gtb:hover:not(:disabled){filter:brightness(1.12);border:0}
+.gtsel{margin-left:8px;color:var(--ink2)}
+[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#15161a;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;padding:5px 9px;border-radius:7px;z-index:50;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Layout */
@@ -361,6 +377,7 @@ table.nom td.d1{background:var(--ok-l);font-weight:700}table.nom td.dh{backgroun
 <div id="app" class="hide">
   <aside id="side">
     <div class="logo"><svg class="i2m" viewBox="0 0 240 82" role="img" aria-label="I2M"><use href="#i2mlogo"/></svg><span>Control de obra<br>y materiales</span></div>
+    <div id="qa"></div>
     <nav id="nav"></nav>
     <div class="me" id="me"></div>
   </aside>
@@ -379,8 +396,8 @@ table.nom td.d1{background:var(--ok-l);font-weight:700}table.nom td.dh{backgroun
 <div id="toast"></div>
 <script src="config.js"></script>
 <script src="seed.js"></script>
-<script src="xlsx-lite.js?v=20261215c"></script>
-<script src="app.js?v=20261215c"></script>
+<script src="xlsx-lite.js?v=20261215e"></script>
+<script src="app.js?v=20261215e"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:' && window.I2M_CONFIG && I2M_CONFIG.supabaseUrl) {
   navigator.serviceWorker.register('sw.js').catch(()=>{});
