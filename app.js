@@ -1293,7 +1293,7 @@ VIEWS.requisas = (V, sub) => {
 function formRequisa(V) {
   if (!can.crearReq()) { V.innerHTML = '<div class="alert bad">Tu puesto no hace requisas.</div>'; return; }
   const L = []; // {insumo_id, descripcion, unidad, cantidad}
-  V.innerHTML = `<div class="card"><h2>Nueva requisa</h2><div class="grid g3 st">
+  V.innerHTML = `<div class="card"><h2>Nueva requisa <span class="tag info" title="El sistema le pone el número consecutivo de la obra al enviarla">Folio automático · ${esc(sigFolio('REQ', S.d.requisiciones))}</span></h2><div class="grid g3 st">
       <label class="f">Frente / área / ubicación<input class="i" id="nrF" placeholder="EDIFICIO 1 · PLANTA BAJA · DEPTO 3"></label>
       <label class="f">¿Para cuándo se necesita?<input class="i" type="date" id="nrD"></label>
       <label class="f">Notas<input class="i" id="nrN" placeholder="Opcional"></label></div></div>
@@ -1340,10 +1340,10 @@ function formRequisa(V) {
       const folio = sigFolio('REQ', S.d.requisiciones);
       const [req] = await DB.insert('requisiciones', [{ obra_id: S.obra.id, folio, fecha: hoyISO(), solicitante_id: S.me.id, solicitante: S.me.nombre, frente: $('#nrF').value.trim().toUpperCase(), fecha_requerida: $('#nrD').value || null, notas: $('#nrN').value.trim(), estado: excede ? 'por_autorizar' : 'pendiente', excede }]);
       await DB.insert('req_items', L.map((l, k) => ({ req_id: req.id, insumo_id: l.insumo_id, descripcion: l.descripcion, unidad: l.unidad, cantidad: num(l.cantidad), excede: flags[k] })));
-      await log('requisiciones', req.id, 'crear', `Requisa ${folio} creada por ${S.me.nombre}${excede ? ' (se pasa de la explosión: por autorizar)' : ''}`);
+      await log('requisiciones', req.id, 'crear', `Requisa ${req.folio || folio} creada por ${S.me.nombre}${excede ? ' (se pasa de la explosión: por autorizar)' : ''}`);
       return req;
     });
-    toast(excede ? 'Requisa enviada · queda por autorizar' : 'Requisa enviada'); location.hash = 'requisas/' + r.id;
+    toast(`Requisa ${r.folio} enviada${excede ? ' · queda por autorizar' : ''}`); location.hash = 'requisas/' + r.id;
   };
 }
 function enOCporItem(reqItemId) { return S.d.oc_items.filter(i => i.req_item_id === reqItemId && OC_ABIERTA.includes((byId('ordenes_compra', i.oc_id) || {}).estado)).reduce((a, i) => a + num(i.cantidad), 0); }
@@ -1778,7 +1778,7 @@ function formOC(V, ocId, reqId) {
   else L = reqItems(req.id).map(i => ({ req_item_id: i.id, insumo_id: i.insumo_id, descripcion: i.descripcion, unidad: i.unidad, marca: i.especificacion || '', cantidad: r4(num(i.cantidad) - enOCporItem(i.id)), precio_unitario: i.insumo_id ? Math.round(bal(i.insumo_id).pu_pres * 100) / 100 : 0, _sel: true })).filter(l => l.cantidad > EPS);
   L.forEach(l => { if (l._sel === undefined) l._sel = true; });
   V.innerHTML = `<div class="row" style="margin-bottom:10px"><a class="btn sm" href="#${oc ? 'oc/' + oc.id : 'requisas/' + (req ? req.id : '')}">← Volver</a></div>
-    <div class="card"><h2>${oc ? 'Editar ' + esc(oc.folio) : 'Nueva orden de compra'}${req ? ` <span class="tag info">de ${esc(req.folio)}</span>` : ''}</h2><div class="grid g3 st">
+    <div class="card"><h2>${oc ? 'Editar ' + esc(oc.folio) : `Nueva orden de compra <span class="tag info" title="El sistema le pone el número consecutivo de la obra al guardarla">Folio automático · ${esc(sigFolio('OC', S.d.ordenes_compra))}</span>`}${req ? ` <span class="tag info">de ${esc(req.folio)}</span>` : ''}</h2><div class="grid g3 st">
       <label class="f">Proveedor<div class="row" style="flex-wrap:nowrap;margin-top:6px"><input class="i" id="ocPr" value="${esc(oc ? oc.proveedor || '' : '')}" list="provs"><button class="btn sm" type="button" id="ocNP" title="Nuevo proveedor">${ic('plus', 16)}</button></div></label>
       <label class="f">Fecha<input class="i" type="date" id="ocFe" value="${oc ? oc.fecha : hoyISO()}"></label>
       <label class="f">Fecha de entrega comprometida<input class="i" type="date" id="ocFE" value="${esc(oc ? oc.fecha_entrega || '' : '')}"></label>
@@ -1833,7 +1833,7 @@ function formOC(V, ocId, reqId) {
       if (enviar && MODO_DEMO) await log('ordenes_compra', o.id, 'estado', `OC ${o.folio} enviada a autorización${rv.excede ? ' del DIRECTOR (excede)' : ''}`);
       return o;
     });
-    toast(enviar ? (rv.excede ? 'OC enviada · la autoriza el director' : 'OC enviada a autorización') : 'Borrador guardado'); location.hash = 'oc/' + res.id;
+    toast(`${res.folio || 'OC'} ` + (enviar ? (rv.excede ? 'enviada · la autoriza el director' : 'enviada a autorización') : 'guardada como borrador')); location.hash = 'oc/' + res.id;
   };
   $('#ocBo').onclick = e => guardar(e.target, false);
   $('#ocEn').onclick = e => guardar(e.target, true);
