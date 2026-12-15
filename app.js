@@ -57,6 +57,7 @@ function confirmar(titulo, texto, { ok = 'Aceptar', peligro = false, pedir = nul
 
 // Íconos (trazo simple)
 const ICONS = {
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   clip: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/>',
   cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.6 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21.5 8H6.4"/>',
@@ -160,6 +161,7 @@ function permDe(p, perfil) { if (!perfil) return false; const o = perfil.permiso
 const perm = p => permDe(p, S.me);
 const MODS = {
   inicio:    { t: 'Inicio', ic: 'home' },
+  proyectos: { t: 'Proyectos', ic: 'building' },
   requisas:  { t: 'Requisas', ic: 'clip' },
   oc:        { t: 'Órdenes de compra', tc: 'Compras', ic: 'cart' },
   almacen:   { t: 'Almacén', ic: 'box' },
@@ -176,6 +178,7 @@ const MODS = {
 };
 function misModulos() {
   const m = ['inicio'];
+  if (perm('cargar_presupuesto') || perm('admin_usuarios')) m.push('proyectos');
   if (perm('checar_asistencia') || perm('ver_personal')) m.push('asistencia');
   if (perm('crear_requisa') || perm('ver_todas_requisas')) m.push('requisas');
   if (can.verOC()) m.push('oc');
@@ -530,8 +533,8 @@ function contadores() {
 }
 function pintarNav() {
   const mods = misModulos(), c = contadores();
-  $('#nav').innerHTML = mods.map(m => `<a href="#${m}" class="${S.ruta === m ? 'on' : ''}">${ic(MODS[m].ic)}<span>${MODS[m].t}</span>${c[m] ? `<span class="cnt">${c[m]}</span>` : ''}</a>`).join('') +
-    `<a href="#" id="navSalir">${ic('out')}<span>Salir</span></a>`;
+  $('#nav').innerHTML = navGrupos(mods, c) + `<a href="#" id="navSalir">${ic('out')}<span>Salir</span></a>`;
+  $$('#nav .ngh').forEach(b => b.onclick = () => { const g = b.parentElement, ab = !g.classList.contains('ab'); g.classList.toggle('ab', ab); S._navAb[b.dataset.g] = ab; });
   $('#navSalir').onclick = e => { e.preventDefault(); salir(); };
   const bm = mods.slice(0, 4);
   const resto = mods.slice(4);
@@ -564,10 +567,11 @@ function ir(ruta) {
   const V = $('#view'); V.innerHTML = '';
   $('#title').textContent = S.ruta === 'mas' ? 'Más' : MODS[S.ruta].t;
   $('#crumb').textContent = S.obra ? [S.obra.contrato ? 'Contrato ' + S.obra.contrato : S.obra.clave, S.obra.proyecto, S.obra.ubicacion].filter(Boolean).join(' · ') : '';
-  if (!S.obra && !['usuarios', 'mas'].includes(S.ruta)) { V.innerHTML = `<div class="card empty">No tienes obra asignada. ${can.admin() ? 'Crea una obra con el selector de arriba.' : 'Pide al director que te asigne una obra.'}</div>`; return; }
+  if (!S.obra && !['usuarios', 'mas', 'proyectos'].includes(S.ruta)) { V.innerHTML = `<div class="card empty">No tienes obra asignada. ${can.admin() ? 'Crea una obra con el selector de arriba.' : 'Pide al director que te asigne una obra.'}</div>`; return; }
   try { VIEWS[S.ruta](V, S.sub); } catch (e) { console.error(e); V.innerHTML = `<div class="alert bad">Error: ${esc(e.message)}</div>`; }
   window.scrollTo(0, 0);
 }
+const irA = r => { if (location.hash.slice(1) === r) ir(r); else location.hash = r; };
 async function accion(btn, fn) { // ejecuta una acción con botón bloqueado y recarga
   const t = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
   try { const r = await fn(); await recargar(); return r; }
@@ -637,7 +641,7 @@ function formObra(obra) {
       });
       close();
       if (nuevos.length) mostrarAccesos(nuevos.map(n => ({ nombre: n.nombre.toUpperCase(), usuario: n.usuario.trim().toLowerCase(), nip: n.nip, rol: n.rol })), o.nombre);
-      toast(obra ? 'Obra actualizada' : 'Obra creada'); ir(obra ? 'usuarios/obras' : (ejemplo ? 'explosion' : 'explosion/importar'));
+      toast(obra ? 'Obra actualizada' : 'Obra creada'); irA(obra ? (S.ruta === 'proyectos' ? 'proyectos/' + o.id : 'usuarios/obras') : (ejemplo ? 'explosion' : 'proyectos/' + o.id));
     };
   });
 }
@@ -674,7 +678,7 @@ function buscadorInsumo(input, onPick) {
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
   input.addEventListener('input', () => {
     const q = norm(input.value).split(/\s+/).filter(Boolean); cerrar(); if (!q.length) return;
-    res = S.d.insumos.filter(i => i.activo !== false).map(i => ({ i, h: norm(i.clave + ' ' + i.descripcion + ' ' + (i.descripcion_larga || '')) }))
+    res = S.d.insumos.filter(i => i.activo !== false && !GRUPOS_NO_MAT.includes(i.familia || '')).map(i => ({ i, h: norm(i.clave + ' ' + i.descripcion + ' ' + (i.descripcion_larga || '')) }))
       .filter(x => q.every(w => x.h.includes(w))).map(x => x.i)
       .sort((a, b) => (bal(b.id).pres > 0) - (bal(a.id).pres > 0)).slice(0, 25);
     box = document.createElement('div'); box.className = 'sugg';
@@ -750,7 +754,7 @@ VIEWS.inicio = V => {
   if (can.almacen()) acciones.push(`<a class="btn" href="#almacen/recibir">Recibir material</a>`, `<a class="btn" href="#almacen/entregar">Entregar material</a>`);
   if (perm('checar_asistencia')) acciones.push(`<a class="btn ${soloRH ? 'p' : ''}" href="#asistencia/escaner">${ic('clock', 18)} Abrir escáner de asistencia</a>`);
   if (perm('capturar_he')) acciones.push(`<a class="btn" href="#horas/capturar">${ic('plusclock', 18)} Capturar horas extras</a>`);
-  if (can.importar() && !d.presupuesto.length) acciones.push(`<a class="btn p" href="#explosion/importar">Cargar presupuesto (Excel)</a>`);
+  if (can.importar() && !d.presupuesto.length) acciones.push(`<a class="btn p" href="#proyectos/${S.obra.id}">Cargar presupuesto (Proyectos)</a>`);
   if (acciones.length) h += `<div class="row" style="margin-bottom:16px">${acciones.join('')}</div>`;
 
   if ((can.autorizarReq() && reqAut.length) || ocAut.length) {
@@ -779,20 +783,20 @@ VIEWS.inicio = V => {
 
 // ===== EXPLOSIÓN DE INSUMOS / PRESUPUESTO =====
 VIEWS.explosion = (V, sub) => {
-  if (sub === 'importar') return vistaImportar(V);
+  if (sub === 'importar') { location.replace('#proyectos/' + S.obra.id); return; }
   const money = can.money();
   const caps = [...new Set(S.d.presupuesto.map(p => p.capitulo || 'SIN CAPÍTULO'))];
   V.innerHTML = `<div class="row" style="margin-bottom:12px">
       <input class="i" id="exQ" placeholder="Buscar insumo o clave…" style="max-width:340px">
       <select class="i" id="exC" style="max-width:320px"><option value="">Todos los capítulos</option>${caps.map(c => `<option>${esc(c)}</option>`).join('')}</select>
       <label class="sm row" style="gap:4px"><input type="checkbox" id="exAg"> Agrupar por insumo</label>
-      <span class="sp"></span>${can.importar() ? '<a class="btn" href="#explosion/importar">Cargar Excel</a>' : ''}<button class="btn" id="exX">Descargar Excel</button></div>
+      <span class="sp"></span>${can.importar() ? `<a class="btn" href="#proyectos/${S.obra.id}">Cargar presupuesto</a>` : ''}<button class="btn" id="exX">Descargar Excel</button></div>
     <div id="exRes"></div>`;
   const pintar = () => {
     const q = $('#exQ').value.trim().toUpperCase(), cap = $('#exC').value, ag = $('#exAg').checked;
     let rows = S.d.presupuesto.filter(p => !cap || (p.capitulo || 'SIN CAPÍTULO') === cap).map(p => ({ p, i: insumo(p.insumo_id) || {} }))
       .filter(x => !q || (x.i.clave + ' ' + x.i.descripcion + ' ' + (x.i.descripcion_larga || '')).toUpperCase().includes(q));
-    if (!rows.length) { $('#exRes').innerHTML = `<div class="card empty">${S.d.presupuesto.length ? 'Sin resultados.' : 'Esta obra todavía no tiene presupuesto cargado.' + (can.importar() ? ' <a href="#explosion/importar">Cárgalo desde Excel</a>.' : '')}</div>`; return; }
+    if (!rows.length) { $('#exRes').innerHTML = `<div class="card empty">${S.d.presupuesto.length ? 'Sin resultados.' : 'Esta obra todavía no tiene presupuesto cargado.' + (can.importar() ? ` <a href="#proyectos/${S.obra.id}">Cárgalo en Proyectos</a>.` : '')}</div>`; return; }
     const tot = rows.reduce((a, x) => a + num(x.p.cantidad) * num(x.p.costo_unitario), 0);
     let h = `<div class="sm" style="margin-bottom:8px">${rows.length} renglones${money ? ' · total ' + fMon(tot) : ''}</div><div class="tw"><table class="t"><tr><th class="hm">Clave</th><th>Insumo</th><th>Unidad</th><th class="n">Explosión</th>${money ? '<th class="n">P.U.</th><th class="n">Importe</th>' : ''}<th class="n">Pedido</th><th class="n">Comprado</th><th>Avance compra</th></tr>`;
     if (ag) {
@@ -843,7 +847,8 @@ function analizarPresupuestoPEP(sh, hr, c) {
     const pepS = String(pep ?? '').trim();
     if (!pepS && !par) continue;
     if (/^\d+$/.test(pepS) && !um) { sec = par.toUpperCase(); secciones.add(par); esp = area = sub = ''; continue; }
-    if (!/SUMINISTRO/.test(sec)) continue;
+    const grp = /SUMINISTRO/.test(sec) ? 'MATERIALES' : /MANO DE OBRA/.test(sec) ? 'MANO DE OBRA' : null;
+    if (!grp) continue;
     if (/^\d+\.\d+$/.test(pepS) && !um) { esp = par.toUpperCase(); area = sub = ''; continue; }
     if (!um) { if (pepS) { area = par.toUpperCase(); sub = ''; } else if (par) sub = par.toUpperCase(); continue; }
     const cn = typeof cant === 'number' ? cant : parseFloat(String(cant ?? '').replace(/[$,\s]/g, '')); if (!isFinite(cn)) continue;   // encabezados repetidos, renglones sin cantidad
@@ -854,10 +859,26 @@ function analizarPresupuestoPEP(sh, hr, c) {
     if (idx > 0) clave += '-' + (idx + 1);                                 // misma clave pero otro material (ej. PEX azul / rojo / blanco)
     const pre = c.pre >= 0 ? num(x[c.pre]) : 0;
     const cap = [esp, area, sub].filter(Boolean).join(' › ');
-    out.push({ clave, larga: base(par), descripcion: generica(base(par)) || base(par).slice(0, 140), unidad: um, cantidad: r4(cn), costo_unitario: r4(pre), capitulo: cap, familia: esp || cap });
+    if (grp === 'MATERIALES') out.push({ clave, larga: base(par), descripcion: generica(base(par)) || base(par).slice(0, 140), unidad: um, cantidad: r4(cn), costo_unitario: r4(pre), capitulo: cap, familia: esp || cap, grupo: grp });
+    else out.push({ clave: 'MO-' + clave, larga: base(par), descripcion: base(par).slice(0, 140), unidad: um, cantidad: r4(cn), costo_unitario: r4(pre), capitulo: ['MANO DE OBRA', cap].filter(Boolean).join(' › '), familia: 'MANO DE OBRA', grupo: grp });
   }
-  return { hoja: sh.name, filaEncabezado: hr + 1, caps: 0, rows: out, nota: 'Formato PEP / PARTIDA: se cargó solo la parte de SUMINISTRO' + (secciones.size > 1 ? ' (no se cargó: ' + [...secciones].filter(s => !/SUMINISTRO/i.test(s)).join(', ') + ')' : '') + '. Los conceptos "INC" van con precio 0' + (sinClave ? '; ' + sinClave + ' renglones sin clave quedaron como SIN-CLAVE-01…' : '') + '.' };
+  const G = {}; out.forEach(r => G[r.grupo] = (G[r.grupo] || 0) + 1);
+  return { hoja: sh.name, filaEncabezado: hr + 1, caps: 0, rows: out, grupos: G, nota: 'Formato PEP / PARTIDA: SUMINISTRO = materiales; MANO DE OBRA = su propio grupo (claves con MO- para no revolverse con el material). Los conceptos "INC" van con precio 0' + (sinClave ? '; ' + sinClave + ' renglones sin clave quedaron como SIN-CLAVE-01…' : '') + '.' };
 }
+// Grupos de la explosión de insumos de Opus
+const GRUPOS_NO_MAT = ['MANO DE OBRA', 'HERRAMIENTA', 'EQUIPO', 'AUXILIARES', 'SUBCONTRATOS'];
+function grupoOpus(t) {
+  t = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+  if (/^MATERIALES?$|^MATERIALES\b/.test(t)) return 'MATERIALES';
+  if (/^MANO DE OBRA/.test(t)) return 'MANO DE OBRA';
+  if (/^HERRAMIENTA/.test(t)) return 'HERRAMIENTA';
+  if (/^(EQUIPO|MAQUINARIA)/.test(t)) return 'EQUIPO';
+  if (/^(AUXILIAR|BASICO)/.test(t)) return 'AUXILIARES';
+  if (/^SUBCONTRAT/.test(t)) return 'SUBCONTRATOS';
+  return null;
+}
+const esMO = p => (p.partida || '') === 'MANO DE OBRA';
+const esNoMat = p => GRUPOS_NO_MAT.includes(p.partida || '');
 function analizarPresupuesto(sheets) {
   const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const pick = (row, keys) => row.findIndex(c => keys.some(k => norm(c).startsWith(k)));
@@ -876,9 +897,8 @@ function analizarPresupuesto(sheets) {
       const cPre = pick(row, ['precio', 'costo', 'pu', 'punit', 'costounitario', 'valorunitario']);
       const cCap = pick(row, ['capitulo', 'frente', 'familia', 'especialidad']);
       if (cCod < 0 || cDes < 0 || cUni < 0 || cCan < 0) continue;
-      const out = [], stack = []; let caps = 0, saltar = false, saltados = 0; const gruposSalt = new Set();
+      const out = [], stack = []; let caps = 0, grupo = 'MATERIALES', vioGrupo = false;
       const hCod = norm(row[cCod]), hDes = norm(row[cDes]);
-      const NO_MAT = /^(MANO DE OBRA|HERRAMIENTA|EQUIPO|MAQUINARIA|AUXILIAR|BASICO|BÁSICO|SUBCONTRATO)/i;
       for (let r = hr + 1; r < sh.rows.length; r++) {
         const x = sh.rows[r] || []; const code = String(x[cCod] ?? '').trim(); const desc = String(x[cDes] ?? '').replace(/\s+/g, ' ').trim();
         if (!code && !desc) continue;
@@ -887,8 +907,8 @@ function analizarPresupuesto(sheets) {
         const esCap = /^CAP/i.test(code) || (!uni && (cant === null || cant === undefined || cant === ''));
         if (esCap) {
           const nomCap = (desc || code).toUpperCase();
-          if (NO_MAT.test(nomCap)) { saltar = true; gruposSalt.add(desc || code); continue; }   // explosión de Opus: solo materiales
-          if (/^MATERIAL/.test(nomCap)) { saltar = false; continue; }
+          if (/^(TOTAL|SUB-?TOTAL|IMPORTE|SUMA)/.test(nomCap)) continue;                 // renglones de totales de Opus
+          const g = grupoOpus(nomCap); if (g) { grupo = g; vioGrupo = true; stack.length = 0; continue; }   // Materiales / Mano de obra / Herramienta / Equipo (Opus)
           const suf = code.replace(/^CAP[_\-\s]*/i, '');
           const lvl = /^[A-Z]$/i.test(suf) ? 0 : (suf ? suf.split('.').length : stack.length);
           while (stack.length && stack[stack.length - 1].lvl >= lvl) stack.pop();
@@ -897,12 +917,13 @@ function analizarPresupuesto(sheets) {
         }
         const cantN = typeof cant === 'number' ? cant : parseFloat(String(cant ?? '').replace(/[$,\s]/g, ''));
         if (!code || !isFinite(cantN)) continue;
-        if (saltar) { saltados++; continue; }
         if (cCap >= 0 && String(x[cCap] ?? '').trim()) { stack.length = 0; stack.push({ lvl: 0, nombre: String(x[cCap]).trim().toUpperCase(), mult: 1 }); }
         const mult = stack.reduce((a, s) => a * s.mult, 1);
-        out.push({ clave: code, larga: desc, descripcion: generica(desc) || desc.slice(0, 140), unidad: uni, cantidad: r4(num(cant) * mult), costo_unitario: r4(num(pre)), capitulo: stack.filter(s => s.lvl > 0 || stack.length === 1).map(s => s.nombre).join(' › '), familia: stack.length ? stack[0].nombre : '' });
+        const capT = stack.filter(s => s.lvl > 0 || stack.length === 1).map(s => s.nombre).join(' › ');
+        out.push({ clave: code, larga: desc, descripcion: grupo === 'MATERIALES' ? (generica(desc) || desc.slice(0, 140)) : desc.slice(0, 140), unidad: uni, cantidad: r4(num(cant) * mult), costo_unitario: r4(num(pre)), grupo,
+          capitulo: grupo === 'MATERIALES' ? (capT || (vioGrupo ? 'MATERIALES' : '')) : [grupo, capT].filter(Boolean).join(' › '), familia: grupo === 'MATERIALES' ? (stack.length ? stack[0].nombre : '') : grupo });
       }
-      if (out.length) return { hoja: sh.name, filaEncabezado: hr + 1, caps, rows: out, nota: saltados ? `Se cargaron solo los MATERIALES: se dejaron fuera ${saltados} insumos de ${[...gruposSalt].join(', ')}.` : '' };
+      if (out.length) { const G = {}; out.forEach(r => G[r.grupo] = (G[r.grupo] || 0) + 1); return { hoja: sh.name, filaEncabezado: hr + 1, caps, rows: out, grupos: G, nota: '' }; }
     }
   }
   throw new Error('No encontré las columnas. El Excel debe tener encabezados como: Código / Descripción / Unidad / Cantidad / Precio (o Costo).');
@@ -920,34 +941,276 @@ function descargarFormato() {
   const I = [['Cómo llenar el formato'], ['1. Usa la hoja PRESUPUESTO. No cambies el nombre ni el orden de las columnas.'], ['2. Capítulo: agrupa los materiales (por ejemplo INSTALACIÓN ELÉCTRICA). Opcional.'], ['3. Código: clave única del insumo. El mismo código siempre es el mismo material en todas las obras.'], ['4. Descripción: escribe el material genérico, SIN MARCA (la marca la define el técnico o compras).'], ['5. Unidad: PZA, M, KG, LT, JGO, ROLLO, etc.'], ['6. Cantidad: total de la explosión de insumos para la obra (número, sin texto).'], ['7. Precio unitario: costo presupuestado por unidad (número, sin signo $).'], ['8. Un renglón por insumo. Si el mismo insumo va en varios capítulos, pon un renglón en cada capítulo.'], ['9. También se acepta el Excel exportado de Opus con columnas Código / Descripción / Unidad / Cantidad / Precio.']];
   exportar('Formato presupuesto I2M', [{ name: 'PRESUPUESTO', rows: R, widths: [28, 18, 55, 10, 12, 16], money: [5], wrap: [2] }, { name: 'INSTRUCCIONES', rows: I, widths: [110] }]);
 }
+// ===== OPUS NATIVO: lee la carpeta de la obra (tablas .DBF / .FPT de Opus) sin exportar a Excel =====
+const OPUS_TIPOS = { 1: 'MATERIALES', 2: 'MANO DE OBRA', 4: 'HERRAMIENTA', 8: 'EQUIPO', 16: 'AUXILIARES' };
+function leerDBF(u8, memo) {
+  const td = new TextDecoder('windows-1252'), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const n = dv.getUint32(4, true), hl = dv.getUint16(8, true), rl = dv.getUint16(10, true);
+  const F = []; let o = 1;
+  for (let p = 32; p + 32 <= hl && u8[p] !== 0x0D; p += 32) {
+    F.push({ name: td.decode(u8.subarray(p, p + 11)).replace(/\0[\s\S]*$/, '').trim(), t: String.fromCharCode(u8[p + 11]), o, len: u8[p + 16] }); o += u8[p + 16];
+  }
+  const bs = memo && memo.length > 8 ? ((memo[6] << 8) | memo[7]) || 64 : 0;
+  const rdMemo = blk => {
+    if (!bs || !blk) return ''; const q = blk * bs; if (q + 8 > memo.length) return '';
+    const L = ((memo[q + 4] << 24) | (memo[q + 5] << 16) | (memo[q + 6] << 8) | memo[q + 7]) >>> 0;
+    return td.decode(memo.subarray(q + 8, Math.min(memo.length, q + 8 + L))).replace(/\0+$/, '');
+  };
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const b = hl + i * rl; if (b + rl > u8.length) break; if (u8[b] === 0x2A) continue;   // '*' = renglón borrado en Opus
+    const r = {};
+    for (const f of F) {
+      const s = u8.subarray(b + f.o, b + f.o + f.len), sv = () => new DataView(s.buffer, s.byteOffset, s.byteLength);
+      if (f.t === 'C') r[f.name] = td.decode(s).trim();
+      else if (f.t === 'N' || f.t === 'F') { const x = parseFloat(td.decode(s)); r[f.name] = isFinite(x) ? x : 0; }
+      else if (f.t === 'L') r[f.name] = /[TtYy]/.test(String.fromCharCode(s[0]));
+      else if (f.t === 'D') { const x = td.decode(s).trim(); r[f.name] = x.length === 8 ? `${x.slice(6, 8)}/${x.slice(4, 6)}/${x.slice(0, 4)}` : ''; }
+      else if (f.t === 'M') r[f.name] = rdMemo(f.len === 4 ? sv().getUint32(0, true) : parseInt(td.decode(s)) || 0);
+      else if (f.t === 'I') r[f.name] = sv().getInt32(0, true);
+      else if (f.t === 'B') r[f.name] = sv().getFloat64(0, true);
+      else if (f.t === 'Y') r[f.name] = Number(sv().getBigInt64(0, true)) / 10000;
+    }
+    rows.push(r);
+  }
+  return rows;
+}
+const esArchivoOpus = files => [...files].some(f => /\.(dbf|fpt|cdx|zip|rar)$/i.test(f.webkitRelativePath || f.name));
+async function leerOpus(files) {
+  const M = {};
+  for (const f of files) {
+    const nm = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+    if (/\.rar$/i.test(nm)) throw new Error('El navegador no puede abrir archivos .rar. Descomprímelo en tu computadora (clic derecho › Extraer aquí) y usa el botón "Elegir carpeta de Opus", o vuelve a comprimir la carpeta como .zip.');
+    if (/\.zip$/i.test(nm)) { const z = await XLSXLite.unzip(await f.arrayBuffer()); z.names.forEach(n => { M[n.replace(/\\/g, '/').toUpperCase()] = () => z.bytes(n); }); }
+    else if (/\.(dbf|fpt)$/i.test(nm)) M[nm.toUpperCase()] = async () => new Uint8Array(await f.arrayBuffer());
+  }
+  const pref = Object.keys(M).filter(k => k.endsWith('1.DBF')).map(k => k.slice(0, -5)).filter(p => M[p + 'P.DBF'] && M[p + 'F.DBF']);
+  if (!pref.length) throw new Error('No encontré una obra de Opus. Elige la carpeta completa de la obra (la que tiene archivos como NOMBRE1.DBF, NOMBREP.DBF, NOMBREF.DBF) o un .zip con esa carpeta.');
+  const obras = [];
+  for (const p of pref) {
+    const T = async s => M[p + s + '.DBF'] ? leerDBF(await M[p + s + '.DBF'](), M[p + s + '.FPT'] ? await M[p + s + '.FPT']() : null) : [];
+    const carpeta = p.split('/').slice(0, -1).join('/');
+    const tipos = M[(carpeta ? carpeta + '/' : '') + 'TIPOSINS.DBF'] ? leerDBF(await M[(carpeta ? carpeta + '/' : '') + 'TIPOSINS.DBF']()) : [];
+    obras.push(procesarOpus(p.split('/').pop(), await T('1'), await T('P'), await T('F'), await T('A'), (await T('C'))[0] || {}, tipos));
+  }
+  return obras;
+}
+function procesarOpus(nombre, tree, ins, mat, nod, dat, tipos) {
+  const K = (t, n) => t + '|' + String(n ?? '').trim().toUpperCase();
+  const limpia = d => String(d ?? '').replace(/\s+/g, ' ').trim();
+  const TIP = { ...OPUS_TIPOS }; tipos.forEach(t => { const g = grupoOpus(t.STRTIPO); if (g) TIP[t.PREFIJO] = g; });
+  const I = {}; ins.forEach(r => { I[K(r.PREFIJO, r.NOMBRE)] = r; });
+  const MX = {}; mat.forEach(r => { (MX[K(r.PREF, r.NOMBRE)] ||= []).push(r); });
+  const N = {}; tree.forEach(r => { if (r.PRE_TIP === 1) N[r.PRE_IDUNI] = r; });
+  const D = {}; nod.forEach(r => { D[r.IDUNI] = limpia(r.DESC || r.DESCCORTA || r.NOMBRE).toUpperCase(); });
+  const ruta = r => { const caps = []; let m = 1, p = r.PRE_IDPAD, g = 0; while (N[p] && g++ < 40) { m *= N[p].PRE_VOL || 1; if (D[p]) caps.unshift(D[p]); p = N[p].PRE_IDPAD; } return { m, caps }; };
+  // --- catálogo de conceptos (presupuesto) ---
+  const conceptos = [];
+  tree.forEach(r => {
+    if (r.PRE_TIP !== 0 || !r.PRE_COM) return;
+    const c = I[K(32, r.PRE_COM)] || {}, { m, caps } = ruta(r), des = limpia(c.DESCRIPCIO || c.DESCCORTA || r.PRE_COM);
+    conceptos.push({ clave: r.PRE_COM.trim(), descripcion: des.split(/\s+incluye\s*:/i)[0].trim() || des, unidad: String(c.UNIDAD || '').trim().toUpperCase().replace(/\.$/, ''),
+      cantidad: r4((r.PRE_VOL || 0) * m), pu: r4(r.PRE_PRE || c.PRECIO || 0), partida: caps.slice(0, 2).join(' › '), subpartida: caps.slice(2).join(' › '), _cap1: caps[caps.length > 1 ? 1 : 0] || '' });
+  });
+  // --- explosión de insumos: cada concepto se abre por su matriz hasta llegar a los insumos básicos ---
+  const ex = {}, capQ = {};
+  const abrir = (k, q, cap, d) => {
+    const comp = MX[k], it = I[k];
+    if (!comp || !comp.length || (it && it.BASICO === 'S') || d > 15) { ex[k] = (ex[k] || 0) + q; (capQ[k] ||= {})[cap] = (capQ[k][cap] || 0) + q; return; }
+    comp.forEach(x => abrir(K(x.PREFCOMP, x.COMPONENTE), q * (x.CANTIDAD || 0), cap, d + 1));
+  };
+  conceptos.forEach(c => abrir(K(32, c.clave), c.cantidad, c._cap1, 0));
+  const rows = [];
+  Object.entries(ex).forEach(([k, q]) => {
+    const it = I[k]; if (!it || !(Math.abs(q) > 1e-9)) return;
+    const grupo = TIP[it.PREFIJO] || 'OTROS'; if (grupo === 'CONCEPTOS') return;
+    const des = limpia(it.DESCRIPCIO || it.DESCCORTA || it.NOMBRE);
+    const capMat = Object.entries(capQ[k] || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    rows.push({ clave: it.NOMBRE.trim(), larga: des, descripcion: grupo === 'MATERIALES' ? (generica(des) || des.slice(0, 140)) : des.slice(0, 140), unidad: String(it.UNIDAD || '').trim().toUpperCase(),
+      cantidad: r4(q), costo_unitario: r4(it.PRECIO || 0), grupo, capitulo: grupo === 'MATERIALES' ? (capMat || 'MATERIALES') : grupo, familia: grupo === 'MATERIALES' ? limpia(it.ELE_GRUPO || capMat).toUpperCase() : grupo });
+  });
+  rows.sort((a, b) => (a.grupo === b.grupo ? 0 : a.grupo === 'MATERIALES' ? -1 : b.grupo === 'MATERIALES' ? 1 : a.grupo.localeCompare(b.grupo)) || a.capitulo.localeCompare(b.capitulo) || a.clave.localeCompare(b.clave));
+  const G = {}; rows.forEach(r => { G[r.grupo] = (G[r.grupo] || 0) + 1; });
+  const totCon = conceptos.reduce((a, c) => a + c.cantidad * c.pu, 0), totIns = rows.reduce((a, r) => a + r.cantidad * r.costo_unitario, 0);
+  conceptos.forEach(c => delete c._cap1);
+  return { nombre, obra: limpia(dat.OBRDES), cliente: limpia(dat.DEPREN1), contrato: limpia(dat.CONNUM), conceptos, totCon, totIns,
+    explosion: { opus: true, hoja: nombre, filaEncabezado: '—', caps: 0, rows, grupos: G, nota: `Leído directo de la carpeta de Opus: ${conceptos.length} conceptos del presupuesto abiertos por sus matrices (análisis de precios) hasta los insumos básicos. Costo directo de la explosión ${fMon(totIns)}.` } };
+}
+// Si el archivo trae varias obras (por ejemplo una a costo directo y otra con porcentajes), deja escoger.
+function elegirObraOpus(obras, cont, campo) {
+  if (obras.length === 1) return Promise.resolve(obras[0]);
+  return new Promise(res => {
+    cont.innerHTML = `<div class="card" style="padding:12px"><b class="sm">Encontré ${obras.length} obras de Opus. ¿Cuál cargo?</b>${obras.map((o, i) => `<label class="sm row" style="gap:8px;margin-top:8px"><input type="radio" name="opO" value="${i}" ${i ? '' : 'checked'}> <span><b>${esc(o.nombre)}</b><br><span class="xs">${esc(o.obra)} · ${o.conceptos.length} conceptos · presupuesto ${fMon(o.totCon)}${campo === 'explosion' ? ` · costo directo insumos ${fMon(o.totIns)}` : ''}</span></span></label>`).join('')}
+      <div class="xs" style="margin-top:8px">${campo === 'explosion' ? 'Las versiones pueden traer rendimientos o costos distintos: elige la que es la buena para controlar el material de obra.' : 'Para el catálogo del contrato normalmente va la que tiene los precios de venta al cliente (con indirectos y utilidad).'}</div>
+      <button class="btn p" id="opOk" style="margin-top:10px">Continuar</button></div>`;
+    $('#opOk').onclick = () => res(obras[+$('input[name=opO]:checked').value]);
+  });
+}
+// ===== Guardar presupuesto (se usa en Proyectos y en las cargas sueltas) =====
+async function guardarExplosion(rows, rep, fuente) {
+  const map = {}; S.d.insumos.forEach(i => map[i.clave] = i.id);
+  const nuevos = []; const vistos = new Set();
+  rows.forEach(r => { if (!map[r.clave] && !vistos.has(r.clave)) { vistos.add(r.clave); nuevos.push({ clave: r.clave, descripcion: r.descripcion, descripcion_larga: r.larga, unidad: r.unidad, familia: r.familia, activo: true }); } });
+  if (nuevos.length) (await DB.insert('insumos', nuevos)).forEach(i => map[i.clave] = i.id);
+  if (rep) await DB.remove('presupuesto', 'obra_id', S.obra.id);
+  if (rows.length) await DB.insert('presupuesto', rows.map(r => ({ obra_id: S.obra.id, insumo_id: map[r.clave], capitulo: r.capitulo, partida: r.grupo && r.grupo !== 'MATERIALES' ? r.grupo : '', cantidad: r.cantidad, costo_unitario: r.costo_unitario })));
+  await log('presupuesto', null, 'importar', `Explosión de insumos cargada desde "${fuente}": ${rows.length} renglones, ${nuevos.length} insumos nuevos`);
+}
+async function guardarConceptos(rows, modo, fuente) {
+  const tipo = modo === 'rep' ? 'ORDINARIO' : modo;
+  if (modo === 'rep') await DB.remove('contrato_conceptos', 'obra_id', S.obra.id);
+  let ord = modo === 'rep' ? 0 : conceptosObra().reduce((m, x) => Math.max(m, num(x.orden)), 0);
+  if (rows.length) await DB.insert('contrato_conceptos', rows.map(r => ({ clave: r.clave, descripcion: r.descripcion, unidad: r.unidad, cantidad: r.cantidad, pu: r.pu, partida: r.partida, subpartida: r.subpartida, obra_id: S.obra.id, tipo, orden: ++ord })));
+  await log('contrato_conceptos', null, 'importar', `Catálogo del contrato cargado desde "${fuente}": ${rows.length} conceptos (${tipo})`);
+}
+
+// ===== PROYECTOS: alta de la obra, sus datos, el encargado y EL presupuesto (uno solo para toda la página) =====
+const obrasVisibles = () => S.d.obras.filter(o => veTodasObras() || (S.me.obras || []).includes(o.id));
+async function abrirObra(o) { S.obra = o; try { localStorage.setItem('i2m_obra', o.id); } catch (e) { } await recargar(); }
+VIEWS.proyectos = (V, sub) => {
+  if (sub) {
+    const o = byId('obras', sub);
+    if (!o) { V.innerHTML = '<div class="alert bad">No encontré ese proyecto.</div>'; return; }
+    if (!S.obra || S.obra.id !== o.id) { V.innerHTML = '<div class="sm">Abriendo proyecto…</div>'; abrirObra(o).then(() => ir('proyectos/' + o.id)); return; }
+    return vistaProyecto(V, o);
+  }
+  const L = obrasVisibles();
+  V.innerHTML = `<div class="row" style="margin-bottom:12px"><div class="sm">Aquí das de alta cada obra con sus datos y su encargado, y cargas <b>una sola vez</b> su presupuesto. Explosión de insumos, requisas, balance, estimaciones y costos trabajan con ese mismo presupuesto.</div><span class="sp"></span>${can.admin() ? `<button class="btn p" id="prN">${ic('plus', 18)} Nuevo proyecto</button>` : ''}</div>
+    ${L.length ? `<div class="grid g3">${L.map(o => { const dir = byId('perfiles', o.director_id); const abierta = S.obra && S.obra.id === o.id;
+      return `<div class="card obra click" data-p="${o.id}"><div class="ob-top"><span class="tag br">Contrato ${esc(o.contrato || o.clave)}</span>${o.proyecto ? `<span class="tag">${esc(o.proyecto)}</span>` : ''}${abierta ? '<span class="tag ok">Abierta</span>' : ''}</div>
+        <h3>${esc(o.nombre)}</h3>
+        ${o.cliente ? `<div class="ob-l">${ic('building', 16)} ${esc(o.cliente)}</div>` : ''}
+        <div class="ob-l">${ic('users', 16)} Encargado: <b>${esc(dir ? dir.nombre : '—')}</b></div>
+        ${o.monto_contrato != null && o.monto_contrato !== '' ? `<div class="ob-l">${ic('money', 16)} ${fMon(o.monto_contrato)}</div>` : ''}
+        ${abierta ? `<div class="ob-l xs">${conceptosObra().length} conceptos · ${S.d.presupuesto.length} insumos en la explosión</div>` : ''}
+        <div class="row" style="margin-top:10px"><span class="btn sm p">Abrir proyecto</span></div></div>`; }).join('')}</div>`
+      : `<div class="card empty">Todavía no hay proyectos. ${can.admin() ? 'Crea el primero con <b>Nuevo proyecto</b>.' : ''}</div>`}`;
+  if ($('#prN')) $('#prN').onclick = nuevaObra;
+  $$('[data-p]', V).forEach(c => c.onclick = () => { location.hash = 'proyectos/' + c.dataset.p; });
+};
+function vistaProyecto(V, o) {
+  const dir = byId('perfiles', o.director_id);
+  const eq = S.d.perfiles.filter(p => p.activo !== false && !['director', 'gerente'].includes(p.rol) && (p.obras || []).includes(o.id));
+  const C = conceptosObra(), P = S.d.presupuesto;
+  const totC = C.reduce((a, c) => a + num(c.cantidad) * num(c.pu), 0);
+  const nMO = P.filter(esNoMat).length, totP = P.reduce((a, p) => a + num(p.cantidad) * num(p.costo_unitario), 0);
+  const dato = (t, v) => `<div><div class="xs">${t}</div><b class="sm">${v || '—'}</b></div>`;
+  V.innerHTML = `<div class="row" style="margin-bottom:10px"><a class="btn sm" href="#proyectos">← Todos los proyectos</a></div>
+    <div class="card"><h2>${ic('building')} ${esc(o.nombre)}<span class="sp"></span>${can.admin() ? `<button class="btn sm" id="pjE">${ic('edit', 16)} Editar datos y equipo</button>` : ''}</h2>
+      <div class="grid g3" style="gap:12px">
+        ${dato('No. de contrato', esc(o.contrato))}${dato('Proyecto / desarrollo', esc(o.proyecto))}${dato('Cliente', esc(o.cliente))}
+        ${dato('Ubicación', esc(o.ubicacion))}${dato('Monto del contrato', o.monto_contrato != null && o.monto_contrato !== '' ? fMon(o.monto_contrato) : '')}${dato('Periodo', o.fecha_inicio || o.fecha_fin ? `${fFecha(o.fecha_inicio) || '¿?'} → ${fFecha(o.fecha_fin) || '¿?'}` : '')}
+        ${dato('Encargado (director de la obra)', esc(dir ? dir.nombre : ''))}${dato('Moneda', esc(o.moneda || 'MXN'))}
+        <div><div class="xs">Equipo</div>${eq.length ? eq.map(p => `<span class="tag" title="${esc(ROLES[p.rol] ? ROLES[p.rol].n : '')}">${esc(p.nombre.split(' ').slice(0, 2).join(' '))}</span>`).join(' ') : '<span class="xs">Sin equipo asignado</span>'}</div>
+      </div></div>
+    <div class="card"><h2>${ic('layers')} Presupuesto del proyecto</h2>
+      <div class="grid g2" style="gap:12px;margin-bottom:12px">
+        <div class="card" style="margin:0;padding:12px"><b class="sm">Catálogo del contrato</b><div class="xs">Lo usan Estimaciones y Costos (precio de venta)</div><div style="margin-top:6px">${C.length ? `<b>${C.length}</b> conceptos · <b>${fMon(totC)}</b>` : '<span class="xs">Sin cargar</span>'}</div></div>
+        <div class="card" style="margin:0;padding:12px"><b class="sm">Explosión de insumos</b><div class="xs">La usan Requisas, Compras, Almacén, Balance y Costos (mano de obra)</div><div style="margin-top:6px">${P.length ? `<b>${P.length - nMO}</b> materiales${nMO ? ` · <b>${nMO}</b> de mano de obra / herramienta / equipo` : ''}${can.money() ? ` · <b>${fMon(totP)}</b>` : ''}` : '<span class="xs">Sin cargar</span>'}</div></div>
+      </div>
+      ${can.importar() ? `<div class="sm" style="margin-bottom:8px">${C.length || P.length ? 'Para cambiarlo, vuelve a cargar el presupuesto:' : 'Carga el presupuesto una sola vez:'} la <b>carpeta de la obra de Opus</b> (o un .zip con ella) o un <b>Excel</b> (presupuesto de Opus, explosión de insumos o formato del cliente PEP / PARTIDA). De ahí salen el catálogo de conceptos y la explosión de insumos.</div>
+      <div class="row"><input type="file" id="pjF" accept=".xlsx,.xlsm,.xls,.zip,.rar,.dbf,.fpt" multiple class="i" style="max-width:420px"><button class="btn" id="pjD" type="button">${ic('up', 18)} Elegir carpeta de Opus</button><input type="file" id="pjDF" webkitdirectory multiple hidden><button class="btn" id="pjT" type="button">${ic('down', 18)} Formato de ejemplo</button></div>
+      <div id="pjR" style="margin-top:12px"></div>` : '<div class="xs">Solo director o gerente cargan el presupuesto.</div>'}
+    </div>`;
+  if ($('#pjE')) $('#pjE').onclick = () => formObra(o);
+  if (!can.importar()) return;
+  $('#pjT').onclick = descargarFormato; $('#pjD').onclick = () => $('#pjDF').click();
+  $('#pjF').onchange = $('#pjDF').onchange = e => leerPresupuestoProyecto([...e.target.files], o);
+}
+async function leerPresupuestoProyecto(files, o) {
+  const R = $('#pjR'), f = files[0]; if (!f) return; R.innerHTML = '<div class="sm">Leyendo…</div>';
+  try {
+    let EX = null, CO = null, fuente = f.name;
+    if (esArchivoOpus(files)) {
+      const obras = await leerOpus(files); fuente = 'Opus: ' + ((f.webkitRelativePath || '').split('/')[0] || f.name);
+      let oC = obras[0], oE = obras[0];
+      if (obras.length > 1) {
+        const porVenta = [...obras].sort((a, b) => b.totCon - a.totCon), cuadra = [...obras].sort((a, b) => Math.abs(a.totIns - a.totCon) / (a.totCon || 1) - Math.abs(b.totIns - b.totCon) / (b.totCon || 1));
+        const opt = sel => obras.map((x, i) => `<option value="${i}" ${x === sel ? 'selected' : ''}>${esc(x.nombre)} · presupuesto ${fMon(x.totCon)} · insumos ${fMon(x.totIns)}</option>`).join('');
+        R.innerHTML = `<div class="card" style="padding:12px"><b class="sm">El archivo trae ${obras.length} versiones de la obra. ¿Cuál uso para cada cosa?</b>
+          <label class="f" style="margin-top:8px">Catálogo del contrato (estimaciones, precio de venta al cliente)<select class="i" id="pjVC">${opt(porVenta[0])}</select></label>
+          <label class="f">Explosión de insumos (material, mano de obra y equipo a costo)<select class="i" id="pjVE">${opt(cuadra[0])}</select></label>
+          <div class="xs">Sugerencia: el catálogo con la versión de total más alto (precio de venta) y la explosión con la versión cuyo costo de insumos cuadra con su presupuesto.</div>
+          <button class="btn p" id="pjVOk" style="margin-top:10px">Continuar</button></div>`;
+        await new Promise(res => { $('#pjVOk').onclick = res; });
+        oC = obras[+$('#pjVC').value]; oE = obras[+$('#pjVE').value];
+        fuente += ` (catálogo: ${oC.nombre}; explosión: ${oE.nombre})`;
+      }
+      CO = oC.conceptos; EX = oE.explosion;
+    } else {
+      if (/\.xls$/i.test(f.name)) throw new Error('Ese archivo es .xls (Excel 97-2003). Ábrelo en Excel y guárdalo como "Libro de Excel (.xlsx)"; después súbelo.');
+      const sh = await XLSXLite.read(await f.arrayBuffer());
+      try { CO = analizarConceptos(sh).rows; } catch (e) { CO = null; }
+      try { EX = analizarPresupuesto(sh); } catch (e) { EX = null; }
+      if (!CO && !EX) throw new Error('No encontré columnas de presupuesto en ese Excel. Debe tener Clave / Concepto (o Descripción) / Unidad / Cantidad / Precio.');
+    }
+    const usados = new Set((S.d.est_items || []).map(i => i.concepto_id));
+    const hayEst = conceptosObra().some(c => usados.has(c.id));
+    const gNoMat = EX ? Object.keys(EX.grupos || {}).filter(g => g !== 'MATERIALES') : [];
+    const elegidos = new Set(gNoMat.filter(g => g === 'MANO DE OBRA'));
+    const filasEx = () => EX ? EX.rows.filter(r => !r.grupo || r.grupo === 'MATERIALES' || elegidos.has(r.grupo)) : [];
+    const totC = CO ? CO.reduce((a, r) => a + r.cantidad * r.pu, 0) : 0;
+    const tabla = (cab, filas) => `<div class="tw" style="max-height:260px"><table class="t"><tr>${cab.map(h => `<th>${h}</th>`).join('')}</tr>${filas.join('')}</table></div>`;
+    R.innerHTML = `<div class="alert ok">Leído de <b>${esc(fuente)}</b></div>
+      <div class="grid g2" style="gap:12px">
+        <div class="card" style="margin:0;padding:12px"><label class="sm row" style="gap:6px"><input type="checkbox" id="pjUC" ${CO ? 'checked' : 'disabled'}> <b>Catálogo del contrato</b></label>
+          ${CO ? `<div class="sm" style="margin:6px 0">${CO.length} conceptos · total <b>${fMon(totC)}</b></div>
+            ${hayEst ? `<div class="alert warn xs">Esta obra ya tiene estimaciones con cantidades, así que el catálogo no se puede reemplazar. Los conceptos se agregan como <select class="i" id="pjCT" style="width:auto;display:inline-block"><option>ADICIONAL</option><option>EXTRAORDINARIO</option><option>ORDINARIO</option></select></div>` : `<div class="xs">Reemplaza el catálogo actual (${conceptosObra().length} conceptos).</div>`}
+            <label class="sm row" style="gap:6px;margin-top:6px"><input type="checkbox" id="pjMo" ${o.monto_contrato == null || o.monto_contrato === '' || !num(o.monto_contrato) ? 'checked' : ''}> Poner monto del contrato = ${fMon(totC)}</label>
+            <details style="margin-top:6px"><summary class="xs">Ver conceptos</summary>${tabla(['Partida', 'Clave', 'Concepto', 'U.M.', 'Cant.', 'P.U.'], CO.slice(0, 120).map(r => `<tr><td class="xs">${esc(r.partida)}</td><td class="mono xs">${esc(r.clave)}</td><td class="xs">${esc(r.descripcion.slice(0, 90))}</td><td>${esc(r.unidad)}</td><td class="n">${fCant(r.cantidad)}</td><td class="n">${fMon(r.pu)}</td></tr>`))}</details>` : '<div class="xs">Este archivo no trae precios de venta por concepto.</div>'}
+        </div>
+        <div class="card" style="margin:0;padding:12px"><label class="sm row" style="gap:6px"><input type="checkbox" id="pjUE" ${EX ? 'checked' : 'disabled'}> <b>Explosión de insumos</b></label>
+          ${EX ? `<div class="sm" style="margin:6px 0" id="pjEXr"></div>
+            ${gNoMat.length ? `<div class="row" style="gap:12px;flex-wrap:wrap"><label class="xs row" style="gap:4px"><input type="checkbox" checked disabled> MATERIALES</label>${gNoMat.map(g => `<label class="xs row" style="gap:4px"><input type="checkbox" class="pjG" value="${esc(g)}" ${elegidos.has(g) ? 'checked' : ''}> ${esc(g)} (${EX.grupos[g]})</label>`).join('')}</div>` : ''}
+            <div class="xs" style="margin-top:4px">Reemplaza la explosión actual (${S.d.presupuesto.length} renglones). Requisas, compras y almacén no se borran.</div>
+            <details style="margin-top:6px"><summary class="xs">Ver insumos</summary>${tabla(['Grupo / capítulo', 'Clave', 'Descripción', 'Unidad', 'Cant.', 'Costo'], EX.rows.slice(0, 150).map(r => `<tr><td class="xs">${esc(r.capitulo)}</td><td class="mono xs">${esc(r.clave)}</td><td class="xs">${esc(r.descripcion.slice(0, 80))}</td><td>${esc(r.unidad)}</td><td class="n">${fCant(r.cantidad)}</td><td class="n">${fMon(r.costo_unitario)}</td></tr>`))}</details>` : '<div class="xs">Este archivo no trae explosión de insumos. Para la explosión sube la carpeta de Opus o el reporte "Explosión de insumos".</div>'}
+        </div></div>
+      <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn p" id="pjOk">Guardar presupuesto del proyecto</button></div>`;
+    const pintaEx = () => { if ($('#pjEXr')) { const F = filasEx(); $('#pjEXr').innerHTML = `${F.length} renglones · costo ${fMon(F.reduce((a, r) => a + r.cantidad * r.costo_unitario, 0))}`; } };
+    $$('.pjG', R).forEach(c => c.onchange = () => { c.checked ? elegidos.add(c.value) : elegidos.delete(c.value); pintaEx(); }); pintaEx();
+    $('#pjOk').onclick = async ev => {
+      const usaC = CO && $('#pjUC').checked, usaE = EX && $('#pjUE').checked;
+      if (!usaC && !usaE) return toast('Marca qué quieres guardar');
+      const quita = [usaC && !hayEst && conceptosObra().length ? `${conceptosObra().length} conceptos del catálogo` : '', usaE && S.d.presupuesto.length ? `${S.d.presupuesto.length} renglones de la explosión` : ''].filter(Boolean);
+      if (quita.length && await confirmar('Reemplazar presupuesto', `Se reemplazan ${quita.join(' y ')} de ${o.nombre} por lo que acabas de cargar.`, { ok: 'Reemplazar', peligro: true }) === null) return;
+      const ponMonto = usaC && $('#pjMo') && $('#pjMo').checked, tipo = hayEst ? ($('#pjCT') ? $('#pjCT').value : 'ADICIONAL') : 'rep';
+      await accion(ev.target, async () => {
+        if (usaE) await guardarExplosion(filasEx(), true, fuente);
+        if (usaC) await guardarConceptos(CO, tipo, fuente);
+        if (ponMonto) { const m = Math.round(totC * 100) / 100; S.obra = await DB.update('obras', o.id, { monto_contrato: m }) || { ...S.obra, monto_contrato: m }; }
+      });
+      toast('Presupuesto del proyecto guardado'); irA('proyectos/' + o.id);
+    };
+  } catch (er) { R.innerHTML = `<div class="alert bad">${esc(er.message)}</div>`; }
+}
 function vistaImportar(V) {
   if (!can.importar()) { V.innerHTML = '<div class="alert bad">Solo director o gerente cargan el presupuesto.</div>'; return; }
-  V.innerHTML = `<div class="card"><h2>Cargar presupuesto / explosión de insumos desde Excel</h2>
-    <div class="sm" style="margin-bottom:12px">Sube la <b>Explosión de insumos</b> exportada de Opus (Reportes › Explosión de insumos › Excel; se cargan solo los materiales), el presupuesto del cliente (formato PEP / PARTIDA, también .xlsm) o tu propio catálogo. Debe tener columnas de <b>Código</b>, <b>Descripción</b>, <b>Unidad</b>, <b>Cantidad</b> y <b>Precio o Costo unitario</b>. Los capítulos (renglones sin unidad o con código CAP_) se usan para agrupar, y si un capítulo trae cantidad (por ejemplo "Departamento × 6") se multiplica.</div>
-    <div class="row"><input type="file" id="imF" accept=".xlsx,.xlsm,.xls" class="i" style="max-width:420px"><button class="btn" id="imT" type="button">${ic('down', 18)} Descargar formato de ejemplo</button></div><div id="imR" style="margin-top:12px"></div></div>`;
+  V.innerHTML = `<div class="card"><h2>Cargar presupuesto / explosión de insumos desde Excel u Opus</h2>
+    <div class="alert info" style="margin-bottom:10px"><b>Directo de Opus, sin exportar:</b> usa <b>Elegir carpeta de Opus</b> y selecciona la carpeta de la obra (la que tiene los archivos .DBF), o sube esa carpeta comprimida en <b>.zip</b>. El sistema abre cada concepto con su análisis de precios y saca la explosión de materiales, mano de obra, herramienta y equipo. Los .rar hay que descomprimirlos primero.</div>
+    <div class="sm" style="margin-bottom:12px">Sube la <b>Explosión de insumos</b> exportada de Opus (Reportes › Explosión de insumos › Excel: materiales y, si quieres, mano de obra, herramienta y equipo), el presupuesto del cliente (formato PEP / PARTIDA, también .xlsm) o tu propio catálogo. Debe tener columnas de <b>Código</b>, <b>Descripción</b>, <b>Unidad</b>, <b>Cantidad</b> y <b>Precio o Costo unitario</b>. Los capítulos (renglones sin unidad o con código CAP_) se usan para agrupar, y si un capítulo trae cantidad (por ejemplo "Departamento × 6") se multiplica.</div>
+    <div class="row"><input type="file" id="imF" accept=".xlsx,.xlsm,.xls,.zip,.rar,.dbf,.fpt" multiple class="i" style="max-width:420px"><button class="btn" id="imD" type="button">${ic('up', 18)} Elegir carpeta de Opus</button><input type="file" id="imDF" webkitdirectory multiple hidden><button class="btn" id="imT" type="button">${ic('down', 18)} Descargar formato de ejemplo</button></div><div id="imR" style="margin-top:12px"></div></div>`;
   $('#imT').onclick = descargarFormato;
-  $('#imF').onchange = async e => {
-    const f = e.target.files[0]; if (!f) return; $('#imR').innerHTML = '<div class="sm">Leyendo…</div>';
+  $('#imD').onclick = () => $('#imDF').click();
+  $('#imF').onchange = $('#imDF').onchange = async e => {
+    const files = [...e.target.files], f = files[0]; if (!f) return; $('#imR').innerHTML = '<div class="sm">Leyendo…</div>';
+    const fname = esArchivoOpus(files) ? ((f.webkitRelativePath || '').split('/')[0] || f.name) : f.name;
     try {
       if (/\.xls$/i.test(f.name)) throw new Error('Ese archivo es .xls (Excel 97-2003). Ábrelo en Excel y guárdalo como "Libro de Excel (.xlsx)"; después súbelo.');
-      const sheets = await XLSXLite.read(await f.arrayBuffer()); const A = analizarPresupuesto(sheets);
+      const A0 = esArchivoOpus(files) ? (await elegirObraOpus(await leerOpus(files), $('#imR'), 'explosion')).explosion : analizarPresupuesto(await XLSXLite.read(await f.arrayBuffer()));
+      const gNoMat = Object.keys(A0.grupos || {}).filter(g => g !== 'MATERIALES');
+      const elegidos = new Set(gNoMat.filter(g => g === 'MANO DE OBRA'));
+      const A = { ...A0, rows: A0.rows.filter(r => !r.grupo || r.grupo === 'MATERIALES' || elegidos.has(r.grupo)) };
       const tot = A.rows.reduce((a, r) => a + r.cantidad * r.costo_unitario, 0);
       const claves = new Set(A.rows.map(r => r.clave)); const existen = [...claves].filter(c => S.d.insumos.some(i => i.clave === c)).length;
-      $('#imR').innerHTML = `<div class="alert ok">Hoja <b>${esc(A.hoja)}</b> · encabezados en la fila ${A.filaEncabezado} · ${A.rows.length} renglones · ${new Set(A.rows.map(r => r.capitulo)).size} capítulos · ${claves.size} insumos distintos (${existen} ya están en el catálogo) · total ${fMon(tot)}</div>${A.nota ? `<div class="alert info">${esc(A.nota)}</div>` : ''}
+      $('#imR').innerHTML = `<div class="alert ok">${A.opus ? `Obra de Opus <b>${esc(A.hoja)}</b>` : `Hoja <b>${esc(A.hoja)}</b> · encabezados en la fila ${A.filaEncabezado}`} · ${A.rows.length} renglones · ${new Set(A.rows.map(r => r.capitulo)).size} capítulos · ${claves.size} insumos distintos (${existen} ya están en el catálogo) · total ${fMon(tot)}</div>${A.nota ? `<div class="alert info">${esc(A.nota)}</div>` : ''}
+        ${gNoMat.length ? `<div class="card" style="margin:8px 0;padding:12px"><b class="sm">Explosión de Opus: ¿qué cargar además de los materiales?</b><div class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px"><label class="sm row" style="gap:6px"><input type="checkbox" checked disabled> MATERIALES (${A0.grupos.MATERIALES || 0})</label>${gNoMat.map(g => `<label class="sm row" style="gap:6px"><input type="checkbox" class="imG" value="${esc(g)}" ${elegidos.has(g) ? 'checked' : ''}> ${esc(g)} (${A0.grupos[g]})</label>`).join('')}</div><div class="xs" style="margin-top:6px">La mano de obra queda en la explosión como su propio grupo: no sale para requisas ni almacén, y en Costos se compara contra la nómina real.</div></div>` : ''}
         <div class="tw" style="max-height:360px"><table class="t"><tr><th>Capítulo</th><th>Clave</th><th>Descripción genérica (sin marca)</th><th>Unidad</th><th class="n">Cantidad</th><th class="n">P.U.</th></tr>${A.rows.slice(0, 200).map(r => `<tr><td class="xs">${esc(r.capitulo)}</td><td class="mono">${esc(r.clave)}</td><td>${esc(r.descripcion)}</td><td>${esc(r.unidad)}</td><td class="n">${fCant(r.cantidad)}</td><td class="n">${fMon(r.costo_unitario)}</td></tr>`).join('')}</table></div>
         <div class="row" style="margin-top:12px"><label class="sm row" style="gap:6px"><input type="radio" name="imM" value="rep" checked> Reemplazar el presupuesto de <b>${esc(S.obra.nombre)}</b></label><label class="sm row" style="gap:6px"><input type="radio" name="imM" value="add"> Agregar a lo que ya tiene</label><span class="sp"></span><button class="btn p" id="imOk">Cargar ${A.rows.length} renglones</button></div>`;
+      $$('.imG').forEach(c => c.onchange = () => { if (c.checked) elegidos.add(c.value); else elegidos.delete(c.value); A.rows = A0.rows.filter(r => !r.grupo || r.grupo === 'MATERIALES' || elegidos.has(r.grupo)); $('#imOk').textContent = `Cargar ${A.rows.length} renglones`; });
       $('#imOk').onclick = async ev => {
         const rep = $('input[name=imM]:checked').value === 'rep';
         if (rep && S.d.presupuesto.length && await confirmar('Reemplazar presupuesto', `Se borran los ${S.d.presupuesto.length} renglones actuales de la explosión de esta obra y se cargan los nuevos. Las requisas y compras no se borran.`, { ok: 'Reemplazar', peligro: true }) === null) return;
-        await accion(ev.target, async () => {
-          const map = {}; S.d.insumos.forEach(i => map[i.clave] = i.id);
-          const nuevos = []; const vistos = new Set();
-          A.rows.forEach(r => { if (!map[r.clave] && !vistos.has(r.clave)) { vistos.add(r.clave); nuevos.push({ clave: r.clave, descripcion: r.descripcion, descripcion_larga: r.larga, unidad: r.unidad, familia: r.familia, activo: true }); } });
-          if (nuevos.length) (await DB.insert('insumos', nuevos)).forEach(i => map[i.clave] = i.id);
-          if (rep) await DB.remove('presupuesto', 'obra_id', S.obra.id);
-          await DB.insert('presupuesto', A.rows.map(r => ({ obra_id: S.obra.id, insumo_id: map[r.clave], capitulo: r.capitulo, partida: '', cantidad: r.cantidad, costo_unitario: r.costo_unitario })));
-          await log('presupuesto', null, 'importar', `Presupuesto cargado desde "${f.name}": ${A.rows.length} renglones, ${nuevos.length} insumos nuevos`);
-        });
+        await accion(ev.target, () => guardarExplosion(A.rows, rep, fname));
         toast('Presupuesto cargado'); location.hash = 'explosion';
       };
     } catch (er) { $('#imR').innerHTML = `<div class="alert bad">${esc(er.message)}</div>`; }
@@ -1117,6 +1380,147 @@ const ocTotal = id => ocItems(id).reduce((a, i) => a + num(i.cantidad) * num(i.p
 function itemOC(o) {
   return `<div class="it" onclick="location.hash='oc/${o.id}'"><div class="grow"><div class="t1">${esc(o.folio)} · ${esc(o.proveedor || 'Sin proveedor')}</div><div class="xs">${fFecha(o.fecha)} · ${ocItems(o.id).length} renglones · ${fMon(ocTotal(o.id))}${o.req_id ? ' · ' + esc((byId('requisiciones', o.req_id) || {}).folio || '') : ''}</div></div>${ocAtrasada(o) ? '<span class="tag bad">Atrasada</span>' : ''}${o.excede ? '<span class="tag bad">Excede · Director</span>' : ''}${tag(EST_OC, o.estado)}</div>`;
 }
+// ===== TABLA TIPO HOJA (computadora): barra de botones, filtro por columna, periodo, orden, páginas y Excel =====
+const esPC = () => window.matchMedia('(min-width: 861px)').matches;
+function tablaGrid(el, cfg) {
+  S._grid = S._grid || {};
+  const st = S._grid[cfg.id] = S._grid[cfg.id] || { f: {}, sort: cfg.sort || null, dir: cfg.dir || -1, page: 1, per: 100, desde: '', hasta: '', sel: null };
+  const val = (c, r) => { const v = c.v(r); return v == null ? '' : v; };
+  const txt = (c, r) => { const v = val(c, r); return c.tipo === 'mon' || c.tipo === 'num' ? String(v) : c.tipo === 'fecha' ? fFecha(v) : String(v); };
+  const opciones = c => c.opciones || [...new Set(cfg.rows.map(r => String(val(c, r))).filter(Boolean))].sort();
+  const filtrar = () => {
+    let R = cfg.rows;
+    if (cfg.fecha && (st.desde || st.hasta)) R = R.filter(r => { const d = String(cfg.fecha(r) || '').slice(0, 10); return (!st.desde || d >= st.desde) && (!st.hasta || d <= st.hasta); });
+    cfg.cols.forEach(c => {
+      const q = st.f[c.k]; if (!q) return;
+      if (c.sel) R = R.filter(r => String(val(c, r)) === q);
+      else { const Q = nrmE(q); R = R.filter(r => nrmE(txt(c, r)).includes(Q)); }
+    });
+    if (st.sort) { const c = cfg.cols.find(x => x.k === st.sort); if (c) R = R.slice().sort((a, b) => { const x = val(c, a), y = val(c, b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true })) * st.dir; }); }
+    return R;
+  };
+  const W = c => c.w ? `style="min-width:${c.w}px;max-width:${c.w * 1.6}px"` : '';
+  el.innerHTML = `${cfg.arriba || ''}
+    <div class="gtool" id="${cfg.id}T"></div>
+    <div class="gbox">
+      <div class="gbar">${cfg.fecha ? `<span class="gper">${ic('clock', 16)} Periodo <input type="date" class="i" id="${cfg.id}D" value="${st.desde}"> a <input type="date" class="i" id="${cfg.id}H" value="${st.hasta}"><button class="gbtn" id="${cfg.id}L" title="Quitar filtros">${ic('x', 16)}</button></span>` : `<button class="gbtn" id="${cfg.id}L" title="Quitar filtros">${ic('x', 16)}</button>`}<span class="sp"></span><b class="gtit">${esc(cfg.titulo)}</b></div>
+      <div class="gwrap"><table class="g"><thead>
+        <tr><th class="gn">#</th>${cfg.cols.map(c => `<th data-s="${c.k}" ${W(c)} class="${c.tipo === 'mon' || c.tipo === 'num' ? 'n' : ''}">${esc(c.t)}<span class="gs">${st.sort === c.k ? (st.dir > 0 ? '▲' : '▼') : ''}</span></th>`).join('')}</tr>
+        <tr class="gf"><th class="gn"></th>${cfg.cols.map(c => `<th>${c.sel ? `<select data-f="${c.k}"><option value="">TODOS</option>${opciones(c).map(o => `<option ${st.f[c.k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : c.nofiltro ? '' : `<input data-f="${c.k}" value="${esc(st.f[c.k] || '')}">`}</th>`).join('')}</tr>
+      </thead><tbody id="${cfg.id}B"></tbody></table></div>
+      <div class="gfoot"><button class="gbtn xl" id="${cfg.id}X" title="Descargar a Excel lo filtrado">${ic('down', 16)} Excel</button><span class="sp"></span><span id="${cfg.id}P"></span><span class="sp"></span><span class="xs" id="${cfg.id}V"></span></div>
+    </div>`;
+  const B = $('#' + cfg.id + 'B');
+  const pintarTool = () => {
+    const r = cfg.rows.find(x => cfg.key(x) === st.sel) || null;
+    $('#' + cfg.id + 'T').innerHTML = cfg.toolbar.filter(b => !b.puede || b.puede()).map((b, k) => { const ok = !b.req || (r && (!b.en || b.en(r))); return `<button class="gtb ${b.c || ''}" data-k="${k}" title="${esc(b.t)}${b.req && !r ? ' (selecciona un renglón)' : ''}" ${ok ? '' : 'disabled'}>${ic(b.ic, 18)}<span>${esc(b.t)}</span></button>`; }).join('');
+    const lista = cfg.toolbar.filter(b => !b.puede || b.puede());
+    $$('#' + cfg.id + 'T [data-k]').forEach(x => x.onclick = e => lista[+x.dataset.k].fn(r, e.currentTarget));
+  };
+  const pintar = () => {
+    const R = filtrar(), n = R.length, pags = Math.max(1, Math.ceil(n / st.per)); st.page = Math.min(Math.max(1, st.page), pags);
+    const a = (st.page - 1) * st.per, P = R.slice(a, a + st.per);
+    B.innerHTML = P.length ? P.map((r, i) => `<tr data-id="${esc(cfg.key(r))}" class="${cfg.key(r) === st.sel ? 'sel' : ''} ${cfg.clase ? cfg.clase(r) : ''}"><td class="gn">${a + i + 1}</td>${cfg.cols.map(c => `<td ${W(c)} class="${c.tipo === 'mon' || c.tipo === 'num' ? 'n' : ''}" title="${esc(txt(c, r))}">${c.html ? c.html(r) : c.tipo === 'mon' ? fMon(val(c, r)) : c.tipo === 'num' ? fCant(val(c, r)) : esc(txt(c, r))}</td>`).join('')}</tr>`).join('')
+      : `<tr><td class="gn"></td><td colspan="${cfg.cols.length}" class="xs" style="padding:18px">Sin renglones con estos filtros.</td></tr>`;
+    $('#' + cfg.id + 'P').innerHTML = `<button class="gbtn" data-p="1" ${st.page > 1 ? '' : 'disabled'}>«</button><button class="gbtn" data-p="${st.page - 1}" ${st.page > 1 ? '' : 'disabled'}>‹</button> Página <input class="i gpg" id="${cfg.id}G" value="${st.page}"> de ${pags} <button class="gbtn" data-p="${st.page + 1}" ${st.page < pags ? '' : 'disabled'}>›</button><button class="gbtn" data-p="${pags}" ${st.page < pags ? '' : 'disabled'}>»</button>
+      <select class="i gper2" id="${cfg.id}N">${[50, 100, 250, 500].map(x => `<option ${x === st.per ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+    $('#' + cfg.id + 'V').textContent = n ? `Ver ${a + 1} - ${a + P.length} de ${n}` : 'Sin renglones';
+    $$('#' + cfg.id + 'P [data-p]').forEach(x => x.onclick = () => { st.page = +x.dataset.p; pintar(); });
+    $('#' + cfg.id + 'G').onchange = e => { st.page = parseInt(e.target.value) || 1; pintar(); };
+    $('#' + cfg.id + 'N').onchange = e => { st.per = +e.target.value; st.page = 1; pintar(); };
+    $$('tr[data-id]', B).forEach(tr => {
+      tr.onclick = () => { st.sel = st.sel === tr.dataset.id ? null : tr.dataset.id; $$('tr.sel', B).forEach(x => x.classList.remove('sel')); if (st.sel) tr.classList.add('sel'); pintarTool(); };
+      tr.ondblclick = () => { const r = cfg.rows.find(x => String(cfg.key(x)) === tr.dataset.id); if (r && cfg.abrir) cfg.abrir(r); };
+    });
+    return R;
+  };
+  $$('[data-f]', el).forEach(i => { const ev = i.tagName === 'SELECT' ? 'onchange' : 'oninput'; i[ev] = () => { st.f[i.dataset.f] = i.value; st.page = 1; pintar(); }; });
+  $$('th[data-s]', el).forEach(th => th.onclick = () => { const k = th.dataset.s; if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = 1; } $$('th[data-s] .gs', el).forEach(s => s.textContent = ''); th.querySelector('.gs').textContent = st.dir > 0 ? '▲' : '▼'; pintar(); });
+  if ($('#' + cfg.id + 'D')) { $('#' + cfg.id + 'D').onchange = e => { st.desde = e.target.value; st.page = 1; pintar(); }; $('#' + cfg.id + 'H').onchange = e => { st.hasta = e.target.value; st.page = 1; pintar(); }; }
+  $('#' + cfg.id + 'L').onclick = () => { st.f = {}; st.desde = st.hasta = ''; st.page = 1; tablaGrid(el, cfg); };
+  $('#' + cfg.id + 'X').onclick = () => { const R = filtrar(); exportar(cfg.titulo + ' ' + (S.obra ? S.obra.clave : ''), [{ name: cfg.titulo.slice(0, 30), rows: [cfg.cols.map(c => c.t), ...R.map(r => cfg.cols.map(c => { const v = val(c, r); return c.tipo === 'fecha' ? fFecha(v) : v; }))], widths: cfg.cols.map(c => Math.max(10, Math.round((c.w || 90) / 7))), money: cfg.cols.map((c, k) => c.tipo === 'mon' ? k : -1).filter(k => k >= 0) }]); };
+  if (st.sel && !cfg.rows.some(x => cfg.key(x) === st.sel)) st.sel = null;
+  pintar(); pintarTool();
+}
+
+// ----- Órdenes de compra en tabla -----
+async function cambiarOC(o, btn, patch, msg, volver) {
+  const items = ocItems(o.id);
+  await accion(btn, async () => {
+    if (patch.estado === 'autorizada' && !can.autorizarOC({ ...o, excede: revisarOC(items, o.id).excede })) throw new Error('Esta OC se pasa del presupuesto: solo el director la puede autorizar');
+    if (MODO_DEMO && ['por_autorizar', 'autorizada'].includes(patch.estado)) { const ex = revisarOC(items, o.id).excede; patch.excede = ex; patch.nivel_requerido = ex ? 'director' : 'gerente'; }
+    await DB.update('ordenes_compra', o.id, patch);
+    if (MODO_DEMO) await log('ordenes_compra', o.id, 'estado', `OC ${o.folio} ${msg} por ${S.me.nombre}`);
+  });
+  toast('OC ' + msg); ir(volver || 'oc/' + o.id);
+}
+const entregaOC = o => ({ autorizada: 'Pendiente de entrega', recibida_parcial: 'Entrega parcial', recibida: 'Entregada' })[o.estado] || '—';
+const facturaOC = o => (S.d.adjuntos || []).some(a => a.oc_id === o.id && a.tipo === 'factura') ? 'Con factura' : 'Sin factura';
+function tablaOC(V, porReq) {
+  const todas = S.d.ordenes_compra.slice();
+  const rq = o => byId('requisiciones', o.req_id) || {};
+  tablaGrid(V, {
+    id: 'gOC', titulo: 'Órdenes de compra', rows: todas, key: o => o.id, sort: 'folio', dir: -1, fecha: o => o.fecha,
+    arriba: `<div class="tabs"><button class="on">Órdenes de compra</button><button onclick="location.hash='oc/proveedores'">Proveedores</button></div>${can.crearOC() && porReq.length ? `<div class="alert info" style="margin-bottom:10px">Hay <b>${porReq.length}</b> requisas listas para comprar: usa <b>Nueva desde requisa</b>.</div>` : ''}`,
+    abrir: o => { location.hash = 'oc/' + o.id; },
+    clase: o => o.excede && o.estado === 'por_autorizar' ? 'gx' : '',
+    cols: [
+      { k: 'folio', t: '# OC', w: 80, v: o => o.folio, html: o => `<a href="#oc/${o.id}">${esc(o.folio)}</a>` },
+      { k: 'fecha', t: 'Fecha OC', w: 85, tipo: 'fecha', v: o => o.fecha },
+      { k: 'prov', t: 'Proveedor', w: 170, v: o => o.proveedor || '' },
+      { k: 'req', t: 'Requisa', w: 85, v: o => rq(o).folio || 'DIRECTA' },
+      { k: 'frente', t: 'Frente / área', w: 120, v: o => rq(o).frente || '' },
+      { k: 'est', t: 'Status OC', w: 110, sel: true, v: o => (EST_OC[o.estado] || [o.estado])[0], html: o => tag(EST_OC, o.estado) },
+      { k: 'ent', t: 'Status entrega', w: 130, sel: true, v: entregaOC },
+      { k: 'fac', t: 'Factura', w: 95, sel: true, v: facturaOC },
+      { k: 'pres', t: 'Presupuesto', w: 105, sel: true, v: o => o.excede ? 'Se pasa' : 'Dentro', html: o => o.excede ? '<span class="tag bad">Se pasa</span>' : '<span class="xs">Dentro</span>' },
+      { k: 'elab', t: 'Elaboró', w: 120, v: o => perfilNombre(o.creada_por) },
+      { k: 'aut', t: 'Autorizó', w: 120, v: o => o.estado === 'rechazada' ? '' : perfilNombre(o.autorizada_por) },
+      { k: 'fent', t: 'Fecha entrega', w: 95, tipo: 'fecha', v: o => o.fecha_entrega || '', html: o => `${fFecha(o.fecha_entrega)}${ocAtrasada(o) ? ' <span class="tag bad">Atrasada</span>' : ''}` },
+      { k: 'cond', t: 'Condiciones', w: 140, v: o => o.condiciones || '' },
+      { k: 'ren', t: 'Renglones', w: 70, tipo: 'num', nofiltro: true, v: o => ocItems(o.id).length },
+      { k: 'imp', t: 'Importe', w: 110, tipo: 'mon', v: o => r4(ocTotal(o.id)) },
+    ],
+    toolbar: [
+      { ic: 'plus', t: 'Nueva desde requisa', c: 'ok', puede: () => can.crearOC(), fn: () => { if (!porReq.length) return toast('No hay requisas listas para comprar'); modal(`<h3 class="mh">Nueva orden de compra</h3><div class="sm" style="margin-bottom:8px">Elige la requisa a comprar:</div><div class="list">${porReq.slice().reverse().map(r => `<div class="it" onclick="location.hash='oc/nueva:${r.id}'"><div class="grow"><div class="t1">${esc(r.folio)} · ${esc(r.frente || '')}</div><div class="xs">${fFecha(r.fecha || r.creada)}</div></div></div>`).join('')}</div>`, (b, close) => b.querySelectorAll('.it').forEach(x => x.addEventListener('click', close))); } },
+      { ic: 'file', t: 'Ver detalle', req: true, fn: o => { location.hash = 'oc/' + o.id; } },
+      { ic: 'check', t: 'Autorizar', c: 'ok', req: true, puede: () => can.algunaAutOC(), en: o => o.estado === 'por_autorizar' && can.autorizarOC(o), fn: (o, b) => cambiarOC(o, b, { estado: 'autorizada', autorizada_por: S.me.id, autorizada_en: new Date().toISOString() }, 'autorizada', 'oc') },
+      { ic: 'x', t: 'Rechazar', c: 'bad', req: true, puede: () => can.algunaAutOC(), en: o => o.estado === 'por_autorizar' && can.autorizarOC(o), fn: async o => { const m = await confirmar('Rechazar orden de compra', `OC ${o.folio}. Compras podrá corregirla y volver a enviarla.`, { ok: 'Rechazar', peligro: true, pedir: 'Motivo' }); if (m === null) return; cambiarOC(o, null, { estado: 'rechazada', motivo_rechazo: m, autorizada_por: S.me.id, autorizada_en: new Date().toISOString() }, 'rechazada', 'oc'); } },
+      { ic: 'send', t: 'Enviar a autorización', req: true, puede: () => can.crearOC(), en: o => ['borrador', 'rechazada'].includes(o.estado), fn: (o, b) => cambiarOC(o, b, { estado: 'por_autorizar', motivo_rechazo: null }, 'enviada a autorización', 'oc') },
+      { ic: 'edit', t: 'Editar', req: true, puede: () => can.crearOC(), en: o => ['borrador', 'rechazada'].includes(o.estado), fn: o => { location.hash = 'oc/editar:' + o.id; } },
+      { ic: 'truck', t: 'Recibir material', req: true, puede: () => can.almacen(), en: o => ['autorizada', 'recibida_parcial'].includes(o.estado), fn: o => { location.hash = 'almacen/recibir/' + o.id; } },
+      { ic: 'report', t: 'Imprimir / PDF', req: true, fn: o => imprimirOC(o) },
+      { ic: 'alert', t: 'Cancelar OC', c: 'bad', req: true, puede: () => can.crearOC(), en: o => ['borrador', 'por_autorizar', 'rechazada'].includes(o.estado), fn: async o => { if (await confirmar('Cancelar orden de compra', `OC ${o.folio}: queda cancelada y sus cantidades vuelven a quedar pendientes en la requisa.`, { ok: 'Cancelar OC', peligro: true }) === null) return; cambiarOC(o, null, { estado: 'cancelada' }, 'cancelada', 'oc'); } },
+    ],
+  });
+}
+
+// ----- Menú lateral por grupos (computadora) -----
+const NAV_GRUPOS = [
+  { t: 'Inicio', ic: 'home', m: ['inicio'] },
+  { t: 'Proyectos', ic: 'building', m: ['proyectos', 'explosion', 'balance', 'catalogo'] },
+  { t: 'Requisiciones', ic: 'clip', m: ['requisas'] },
+  { t: 'Órdenes de compra', ic: 'cart', m: ['oc', { h: 'oc/proveedores', t: 'Proveedores', base: 'oc' }] },
+  { t: 'Inventarios', ic: 'box', m: ['almacen'] },
+  { t: 'Estimaciones', ic: 'calc', m: ['estimaciones'] },
+  { t: 'Personal y prenómina', ic: 'badge', m: ['asistencia', 'personal', 'horas', 'nomina'] },
+  { t: 'Reportes', ic: 'report', m: ['reportes'] },
+  { t: 'Usuarios y permisos', ic: 'users', m: ['usuarios'] },
+];
+function navGrupos(mods, c) {
+  S._navAb = S._navAb || {};
+  const ruta = S.ruta + (S.sub ? '/' + S.sub : '');
+  return NAV_GRUPOS.map((g, gi) => {
+    const items = g.m.map(x => typeof x === 'string' ? (mods.includes(x) ? { h: x, t: MODS[x].t, ic: MODS[x].ic, cnt: c[x] } : null) : (mods.includes(x.base) ? { ...x, ic: x.ic || MODS[x.base].ic } : null)).filter(Boolean);
+    if (!items.length) return '';
+    const activo = it => it.h.includes('/') ? ruta.startsWith(it.h) : (S.ruta === it.h && !(it.h === 'oc' && ruta.startsWith('oc/proveedores')));
+    const cnt = items.reduce((a, it) => a + (it.cnt || 0), 0);
+    if (items.length === 1 && items[0].h === g.m[0]) { const it = items[0]; return `<a href="#${it.h}" class="${activo(it) ? 'on' : ''}">${ic(g.ic)}<span>${g.t}</span>${cnt ? `<span class="cnt">${cnt}</span>` : ''}</a>`; }
+    const dentro = items.some(activo), ab = S._navAb[gi] ?? dentro;
+    return `<div class="ng ${ab ? 'ab' : ''} ${dentro ? 'dentro' : ''}"><button type="button" class="ngh" data-g="${gi}">${ic(g.ic)}<span>${g.t}</span>${cnt && !ab ? `<span class="cnt">${cnt}</span>` : ''}<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="ngs">${items.map(it => `<a href="#${it.h}" class="${activo(it) ? 'on' : ''}"><span>${esc(it.t)}</span>${it.cnt ? `<span class="cnt">${it.cnt}</span>` : ''}</a>`).join('')}</div></div>`;
+  }).join('');
+}
 VIEWS.oc = (V, sub) => {
   if (sub && sub.startsWith('nueva:')) return formOC(V, null, sub.slice(6));
   if (sub && sub.startsWith('editar:')) return formOC(V, sub.slice(7));
@@ -1126,6 +1530,7 @@ VIEWS.oc = (V, sub) => {
   const F = [['', 'Todas'], ['por_autorizar', 'Por autorizar'], ['borrador', 'Borradores'], ['autorizada', 'Autorizadas'], ['recibida_parcial', 'Recibidas parcial'], ['recibida', 'Recibidas'], ['rechazada', 'Rechazadas']];
   let f = S._fOC ?? (can.algunaAutOC() ? 'por_autorizar' : '');
   const porReq = S.d.requisiciones.filter(r => ['pendiente', 'aprobada', 'en_oc'].includes(r.estado) && reqItems(r.id).some(i => num(i.cantidad) - enOCporItem(i.id) > EPS));
+  if (esPC()) return tablaOC(V, porReq);
   V.innerHTML = `<div class="tabs"><button class="on">Órdenes de compra</button><button onclick="location.hash='oc/proveedores'">Proveedores</button></div>${can.crearOC() && porReq.length ? `<div class="card"><h2>Requisas listas para comprar <span class="tag br">${porReq.length}</span></h2><div class="list">${porReq.slice().reverse().map(r => `<div class="it" onclick="location.hash='oc/nueva:${r.id}'"><div class="grow"><div class="t1">${esc(r.folio)} · ${esc(r.frente || '')}</div><div class="xs">${fFecha(r.fecha)} · ${esc(r.solicitante || '')} · ${reqItems(r.id).length} materiales</div></div><span class="btn sm p">Generar OC</span></div>`).join('')}</div></div>` : ''}
     <div class="tabs" id="ocT">${F.map(([k, t]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${t} <span class="xs">${k ? todas.filter(o => o.estado === k).length : todas.length}</span></button>`).join('')}</div><div class="card" style="padding:0" id="ocL"></div>`;
   const pintar = () => { const rows = todas.filter(o => !f || o.estado === f); $('#ocL').innerHTML = rows.length ? `<div class="list">${rows.map(itemOC).join('')}</div>` : '<div class="empty">No hay órdenes de compra aquí.</div>'; };
@@ -3171,7 +3576,7 @@ function vistaConceptos(W) {
   const C = conceptosObra(), puede = perm('hacer_estimaciones'), T = totalesContrato();
   const usados = new Set((S.d.est_items || []).map(i => i.concepto_id));
   let q = '', ft = '';
-  W.innerHTML = `<div class="card"><h2>Catálogo de conceptos del contrato <span class="tag">${C.length}</span><span class="sp"></span>${puede ? `<button class="btn sm" id="ccI">${ic('up', 16)} Cargar Excel</button><button class="btn sm" id="ccN">${ic('plus', 16)} Concepto</button>` : ''}<button class="btn sm" id="ccX">${ic('down', 16)} Excel</button></h2>
+  W.innerHTML = `<div class="card"><h2>Catálogo de conceptos del contrato <span class="tag">${C.length}</span><span class="sp"></span>${puede ? `<a class="btn sm" href="#proyectos/${S.obra.id}">${ic('up', 16)} Cargar presupuesto (Proyectos)</a><button class="btn sm" id="ccN">${ic('plus', 16)} Concepto</button>` : ''}<button class="btn sm" id="ccX">${ic('down', 16)} Excel</button></h2>
       <div class="xs" style="margin-bottom:10px">Son los conceptos que se le cobran al cliente, con su precio unitario de venta (suministro y mano de obra). Es distinto de la explosión de insumos, que es el material que compramos.</div>
       <div class="grid g4" style="margin-bottom:10px"><div class="kpi"><div class="l">Ordinario (importe inicial)</div><div class="v">${fMonE(T.inicial)}</div></div><div class="kpi"><div class="l">Adicional</div><div class="v">${fMonE(T.adic)}</div></div><div class="kpi"><div class="l">Extraordinario</div><div class="v">${fMonE(T.extra)}</div></div><div class="kpi hero"><div class="l">Total contratado</div><div class="v">${fMonE(T.total)}</div><div class="s">Incluye modificación: ${fMonE(T.mod)}</div></div></div>
       <div class="row" style="margin-bottom:8px"><input class="i" id="ccQ" placeholder="Buscar…" style="max-width:300px"><select class="i" id="ccT" style="max-width:200px"><option value="">Todos los tipos</option>${CONC_TIPOS.map(t => `<option>${t}</option>`).join('')}</select></div>
@@ -3231,7 +3636,7 @@ function analizarConceptos(sheets) {
       const cUni = pick(row, ['unid', 'um', 'udm']), cCan = pick(row, ['cant']);
       const cPre = row.findIndex(c => ['pu', 'precio', 'preciounitario', 'punitario', 'costounitario', 'preciou'].includes(norm(c)) || norm(c).startsWith('preciounit'));
       if (cCod < 0 || cDes < 0 || cUni < 0 || cCan < 0 || cPre < 0) continue;
-      const out = []; let n1 = '', n2 = '', n3 = '', n4 = '', sinClave = 0; const hC = norm(row[cCod]);
+      const out = []; let n1 = '', n2 = '', n3 = '', n4 = '', sinClave = 0, letra = false; const hC = norm(row[cCod]);
       for (let r = hr + 1; r < sh.rows.length; r++) {
         const x = sh.rows[r] || []; const cod = String(x[cCod] ?? '').trim(), des = limpia(x[cDes]), um = String(x[cUni] ?? '').trim().toUpperCase().replace(/\.$/, '');
         if (!cod && !des) continue; if (norm(cod) === hC) continue;
@@ -3241,7 +3646,9 @@ function analizarConceptos(sheets) {
         if (!um || q === null) { // renglón de agrupación
           const t = des.toUpperCase(); if (!t) continue;
           if (pPep >= 0) { if (/^\d+$/.test(cod)) { n1 = t; n2 = n3 = n4 = ''; } else if (/^\d+\.\d+$/.test(cod)) { n2 = t; n3 = n4 = ''; } else if (cod) { n3 = t; n4 = ''; } else n4 = t; }
-          else { if (/^\d+$/.test(cod) || !n1) { n1 = t; n2 = n3 = n4 = ''; } else if (!n2 || /^\d+\.\d+$/.test(cod)) { n2 = t; n3 = n4 = ''; } else n3 = t; }
+          else if (/^[A-Z]$/i.test(cod)) { n1 = t; n2 = n3 = n4 = ''; letra = true; }   // Opus: A, B… = capítulo mayor
+          else if (/^\d+$/.test(cod)) { if (letra) { n2 = t; n3 = n4 = ''; } else { n1 = t; n2 = n3 = n4 = ''; } }
+          else if (!n1) { n1 = t; n2 = n3 = n4 = ''; } else if (!n2 || /^\d+\.\d+$/.test(cod)) { n2 = t; n3 = n4 = ''; } else n3 = t;
           continue;
         }
         const pu = numO(x[cPre]) || 0;
@@ -3254,14 +3661,17 @@ function analizarConceptos(sheets) {
 }
 function importarConceptos(el, hayEstimado) {
   el.innerHTML = `<div class="card"><h2>Cargar catálogo de conceptos desde Excel</h2>
-    <div class="sm" style="margin-bottom:10px">Sirve el <b>presupuesto del cliente</b> (PEP / PARTIDA / U.M. / CANT. / P.U., como el del Casino), el <b>resumen de una estimación</b> (CLAVE / CONCEPTO / U.M. / CANT. / P.U.) o el <b>presupuesto exportado de Opus</b> (Reportes › Presupuesto › Excel). Se cargan todos los conceptos: suministro y mano de obra.</div>
-    <input type="file" id="ciF" accept=".xlsx,.xlsm" class="i" style="max-width:420px"><div id="ciR" style="margin-top:12px"></div></div>`;
+    <div class="sm" style="margin-bottom:10px">Sirve el <b>presupuesto del cliente</b> (PEP / PARTIDA / U.M. / CANT. / P.U., como el del Casino), el <b>resumen de una estimación</b> (CLAVE / CONCEPTO / U.M. / CANT. / P.U.) el <b>presupuesto exportado de Opus</b> (Reportes › Presupuesto › Excel) o <b>la carpeta de la obra de Opus</b> tal cual (o un .zip con ella), sin exportar nada. Se cargan todos los conceptos: suministro y mano de obra.</div>
+    <div class="row"><input type="file" id="ciF" accept=".xlsx,.xlsm,.zip,.rar,.dbf,.fpt" multiple class="i" style="max-width:420px"><button class="btn" id="ciD" type="button">${ic('up', 18)} Elegir carpeta de Opus</button><input type="file" id="ciDF" webkitdirectory multiple hidden></div><div id="ciR" style="margin-top:12px"></div></div>`;
   el.scrollIntoView({ behavior: 'smooth' });
-  $('#ciF').onchange = async ev => {
-    const f = ev.target.files[0]; if (!f) return; $('#ciR').innerHTML = '<div class="sm">Leyendo…</div>';
+  $('#ciD').onclick = () => $('#ciDF').click();
+  $('#ciF').onchange = $('#ciDF').onchange = async ev => {
+    const files = [...ev.target.files], f = files[0]; if (!f) return; $('#ciR').innerHTML = '<div class="sm">Leyendo…</div>';
     try {
-      const A = analizarConceptos(await XLSXLite.read(await f.arrayBuffer())); const tot = A.rows.reduce((a, r) => a + r.cantidad * r.pu, 0);
-      $('#ciR').innerHTML = `<div class="alert ok">Hoja <b>${esc(A.hoja)}</b> · encabezados en la fila ${A.fila} · <b>${A.rows.length}</b> conceptos · total <b>${fMonE(tot)}</b>${A.sinClave ? ` · ${A.sinClave} sin clave (quedan como SIN-CLAVE-…)` : ''}</div>
+      let A;
+      if (esArchivoOpus(files)) { const ob = await elegirObraOpus((await leerOpus(files)).sort((x, y) => y.totCon - x.totCon), $('#ciR'), 'conceptos'); A = { hoja: 'Opus: ' + ob.nombre, fila: '—', rows: ob.conceptos, sinClave: 0 }; }
+      else A = analizarConceptos(await XLSXLite.read(await f.arrayBuffer())); const tot = A.rows.reduce((a, r) => a + r.cantidad * r.pu, 0);
+      $('#ciR').innerHTML = `<div class="alert ok">${A.fila === '—' ? `Obra de <b>${esc(A.hoja)}</b>` : `Hoja <b>${esc(A.hoja)}</b> · encabezados en la fila ${A.fila}`} · <b>${A.rows.length}</b> conceptos · total <b>${fMonE(tot)}</b>${A.sinClave ? ` · ${A.sinClave} sin clave (quedan como SIN-CLAVE-…)` : ''}</div>
         <div class="tw" style="max-height:320px"><table class="t"><tr><th>Partida</th><th>Subpartida</th><th>Clave</th><th>Concepto</th><th>U.M.</th><th class="n">Cant.</th><th class="n">P.U.</th></tr>${A.rows.slice(0, 150).map(r => `<tr><td class="xs">${esc(r.partida)}</td><td class="xs">${esc(r.subpartida)}</td><td class="mono xs">${esc(r.clave)}</td><td>${esc(r.descripcion.slice(0, 100))}</td><td>${esc(r.unidad)}</td><td class="n">${fCant(r.cantidad)}</td><td class="n">${fMonE(r.pu)}</td></tr>`).join('')}</table></div>
         <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px">
           ${hayEstimado ? '' : `<label class="sm row" style="gap:6px"><input type="radio" name="ciM" value="rep" checked> Reemplazar el catálogo (ORDINARIO)</label>`}
@@ -3273,12 +3683,7 @@ function importarConceptos(el, hayEstimado) {
       $('#ciOk').onclick = async e2 => {
         const modo = $('input[name=ciM]:checked').value, tipo = modo === 'rep' ? 'ORDINARIO' : modo;
         if (modo === 'rep' && conceptosObra().length && await confirmar('Reemplazar catálogo', `Se borran los ${conceptosObra().length} conceptos actuales y se cargan los nuevos.`, { ok: 'Reemplazar', peligro: true }) === null) return;
-        await accion(e2.target, async () => {
-          if (modo === 'rep') await DB.remove('contrato_conceptos', 'obra_id', S.obra.id);
-          let ord = modo === 'rep' ? 0 : conceptosObra().reduce((m, x) => Math.max(m, num(x.orden)), 0);
-          await DB.insert('contrato_conceptos', A.rows.map(r => ({ ...r, obra_id: S.obra.id, tipo, orden: ++ord })));
-          await log('contrato_conceptos', null, 'importar', `Catálogo del contrato cargado desde "${f.name}": ${A.rows.length} conceptos (${tipo})`);
-        });
+        await accion(e2.target, () => guardarConceptos(A.rows, modo, A.hoja));
         toast('Catálogo cargado'); ir('estimaciones/catalogo');
       };
     } catch (er) { $('#ciR').innerHTML = `<div class="alert bad">${esc(er.message)}</div>`; }
@@ -3449,22 +3854,22 @@ function costoManoObra() {
 }
 function vistaCostos(W) {
   const T = totalesContrato(), L = estimsObra(), vig = L.filter(estVig), est = sumImp(vig), cob = sumImp(L.filter(e => e.estado === 'pagada'));
-  const B = Object.values(S.B || {}); const presMat = B.reduce((a, b) => a + b.imp_pres, 0), compMat = B.reduce((a, b) => a + b.imp_comp, 0);
+  const B = Object.values(S.B || {}); const P = S.d.presupuesto || []; const presMat = P.filter(p => !esNoMat(p)).reduce((a, p) => a + num(p.cantidad) * num(p.costo_unitario), 0), presMO = P.filter(esMO).reduce((a, p) => a + num(p.cantidad) * num(p.costo_unitario), 0), compMat = B.reduce((a, b) => a + b.imp_comp, 0);
   const usado = B.reduce((a, b) => a + (b.comp ? b.imp_comp / b.comp : b.pu_pres) * Math.max(0, b.sal), 0);
   const mo = costoManoObra(), costo = compMat + mo, util = est.monto - costo;
-  const C = avancePorCapitulo();
+  const C = avancePorCapitulo(); GRUPOS_NO_MAT.forEach(g => delete C[g]);
   const meses = {}; L.filter(estVig).forEach(e => { const k = (e.fecha || '').slice(0, 7); const x = meses[k] || (meses[k] = { est: 0, cob: 0 }); x.est += importesEst(e).monto; if (e.estado === 'pagada') x.cob += importesEst(e).total; });
   W.innerHTML = `<div class="grid g4" style="margin-bottom:12px">
       <div class="kpi hero"><div class="l">Contrato con el cliente</div><div class="v">${fMonE(T.total)}</div><div class="s">Estimado ${fPct(est.monto, T.total)} · cobrado ${fMonE(cob.total)}</div></div>
       <div class="kpi"><div class="l">Material comprado (OC)</div><div class="v">${fMon(compMat)}</div><div class="s">de ${fMon(presMat)} presupuestado · usado en obra ${fMon(usado)}</div></div>
-      <div class="kpi"><div class="l">Mano de obra (nóminas cerradas)</div><div class="v">${fMon(mo)}</div><div class="s">${(S.d.nominas || []).filter(n => n.obra_id === S.obra.id).length} quincenas</div></div>
+      <div class="kpi ${presMO && mo > presMO ? 'bad' : ''}"><div class="l">Mano de obra (nóminas cerradas)</div><div class="v">${fMon(mo)}</div><div class="s">${(S.d.nominas || []).filter(n => n.obra_id === S.obra.id).length} quincenas${presMO ? ' · presupuesto Opus ' + fMon(presMO) + ' (' + fPct(mo, presMO) + ')' : ''}</div></div>
       <div class="kpi ${util < 0 ? 'bad' : ''}"><div class="l">Estimado − (material + mano de obra)</div><div class="v">${fMonE(util)}</div><div class="s">${est.monto ? 'Margen ' + Math.round(util / est.monto * 100) + '%' : 'Aún sin estimar'}</div></div></div>
     ${(S.obra.moneda || 'MXN') !== (cfgEst().moneda || 'USD') ? `<div class="alert warn">Ojo: las compras están en ${esc(S.obra.moneda || 'MXN')} y el contrato en ${esc(cfgEst().moneda)}; el margen mezcla monedas. Pon la misma moneda en la obra y en Datos del contrato.</div>` : ''}
     <div class="grid g2 st"><div class="card"><h2>Material por capítulo (presupuesto vs comprado)</h2>${Object.keys(C).length ? `<div class="tw"><table class="t"><tr><th>Capítulo</th><th class="n">Presupuesto</th><th class="n">Comprado</th><th class="n">%</th></tr>${Object.entries(C).map(([k, c]) => `<tr class="${c.comp > c.pres + 0.01 ? 'xbad' : ''}"><td>${esc(k)}</td><td class="n">${fMon(c.pres)}</td><td class="n">${fMon(c.comp)}</td><td class="n">${fPct(c.comp, c.pres)}</td></tr>`).join('')}</table></div>` : '<div class="empty sm">Sin explosión de insumos cargada.</div>'}</div>
       <div class="card"><h2>Estimado y cobrado por mes</h2>${Object.keys(meses).length ? `<div class="tw"><table class="t"><tr><th>Mes</th><th class="n">Estimado</th><th class="n">Cobrado</th></tr>${Object.entries(meses).sort().map(([k, x]) => `<tr><td>${k ? k.slice(5, 7) + '/' + k.slice(0, 4) : '—'}</td><td class="n">${fMonE(x.est)}</td><td class="n">${fMonE(x.cob)}</td></tr>`).join('')}</table></div>` : '<div class="empty sm">Sin estimaciones.</div>'}</div></div>
     <div class="row"><span class="sp"></span><button class="btn" id="coX">${ic('down', 16)} Descargar Excel</button></div>`;
   $('#coX').onclick = () => exportar(`Costos ${S.obra.clave} ${fFecha(hoyISO()).replace(/\//g, '-')}`, [
-    { name: 'RESUMEN', rows: [['Concepto', 'Importe'], ['Contrato con el cliente', r4(T.total)], ['Estimado acumulado', r4(est.monto)], ['Cobrado', r4(cob.total)], ['Material presupuestado', r4(presMat)], ['Material comprado (OC)', r4(compMat)], ['Material usado en obra (salidas)', r4(usado)], ['Mano de obra (nóminas cerradas)', r4(mo)], ['Estimado − (material + mano de obra)', r4(util)]], widths: [44, 20], money: [1] },
+    { name: 'RESUMEN', rows: [['Concepto', 'Importe'], ['Contrato con el cliente', r4(T.total)], ['Estimado acumulado', r4(est.monto)], ['Cobrado', r4(cob.total)], ['Material presupuestado', r4(presMat)], ['Mano de obra presupuestada (explosión)', r4(presMO)], ['Material comprado (OC)', r4(compMat)], ['Material usado en obra (salidas)', r4(usado)], ['Mano de obra (nóminas cerradas)', r4(mo)], ['Estimado − (material + mano de obra)', r4(util)]], widths: [44, 20], money: [1] },
     { name: 'MATERIAL POR CAPITULO', rows: [['Capítulo', 'Presupuesto', 'Comprado', '% comprado']].concat(Object.entries(C).map(([k, c]) => [k, r4(c.pres), r4(c.comp), c.pres ? c.comp / c.pres : 0])), widths: [50, 18, 18, 12], money: [1, 2], pct: [3] },
     { name: 'ESTIMACIONES', rows: [['Nº', 'Tipo', 'Del', 'Al', 'Fecha', 'Monto', 'Amortización', 'Fondo garantía', 'Retención', 'Cargos', 'Importe neto', 'Impuesto', 'Ret. impuesto', 'Total', 'Estado', 'Factura', 'Fecha pago']].concat(L.map(e => { const r = importesEst(e); return [e.nombre, e.tipo, fFecha(e.periodo_ini), fFecha(e.periodo_fin), fFecha(e.fecha), r4(r.monto), r4(r.amort), r4(r.fondo), r4(r.ret), r4(r.cargos), r4(r.neto), r4(r.imp), r4(r.retImp), r4(r.total), (EST_EST[e.estado] || [e.estado])[0], e.factura || '', fFecha(e.fecha_pago)]; })), widths: [8, 14, 11, 11, 11, 15, 14, 14, 12, 12, 15, 13, 13, 15, 12, 14, 11], money: [5, 6, 7, 8, 9, 10, 11, 12, 13] },
   ]);

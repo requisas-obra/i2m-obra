@@ -11,7 +11,7 @@
     const u8 = new Uint8Array(buf), dv = new DataView(buf);
     let e = u8.length - 22;
     while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
-    if (e < 0) throw new Error('El archivo no es un Excel (.xlsx) válido');
+    if (e < 0) throw new Error('El archivo no es un Excel (.xlsx) ni un .zip válido');
     const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
     const files = {};
     for (let i = 0; i < n; i++) {
@@ -29,6 +29,10 @@
         const f = files[name]; if (!f) return null;
         const d = f.method === 8 ? await inflateRaw(f.data) : f.data;
         return td.decode(d);
+      },
+      async bytes(name) {
+        const f = files[name]; if (!f) return null;
+        return f.method === 8 ? await inflateRaw(f.data) : f.data;
       }, names: Object.keys(files)
     };
   }
@@ -134,5 +138,5 @@
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   function alertaDescarga() { const t = document.getElementById('toast'); if (t) { t.textContent = 'La descarga no está disponible en esta vista.'; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3500); } }
-  window.XLSXLite = { read, write, blob };
+  window.XLSXLite = { read, write, blob, unzip };
 })();

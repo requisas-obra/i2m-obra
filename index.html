@@ -29,6 +29,53 @@ button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--brand-d)}
 .hide{display:none!important}
 .ico{flex:none;display:inline-block;vertical-align:middle}
+
+/* menú por grupos */
+#nav .ng{margin:2px 0}
+#nav .ngh{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:0;border-radius:12px;background:none;color:#b9bbc3;font:inherit;font-weight:600;cursor:pointer;text-align:left}
+#nav .ngh:hover{background:var(--side2);color:#fff}
+#nav .ng.dentro>.ngh{color:#fff}
+#nav .ngh .chev{margin-left:auto;transition:.15s;opacity:.7}
+#nav .ngh .cnt{margin-left:auto;background:var(--brand);color:#fff;border-radius:20px;font-size:11px;padding:1px 8px;font-weight:800}
+#nav .ngh .cnt+.chev{margin-left:6px}
+#nav .ng.ab .chev{transform:rotate(180deg)}
+#nav .ngs{display:none;padding:2px 0 4px 30px}
+#nav .ng.ab .ngs{display:block}
+#nav .ngs a{padding:8px 12px;font-size:13.5px;margin:1px 0}
+#side nav{overflow-y:auto}
+/* tabla tipo hoja */
+.gtool{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.gtb{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:var(--sh)}
+.gtb:hover:not(:disabled){border-color:var(--ink3)}
+.gtb.ok:not(:disabled){color:var(--ok)} .gtb.bad:not(:disabled){color:var(--bad)}
+.gtb:disabled{opacity:.4;cursor:default;box-shadow:none}
+.gbox{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);overflow:hidden}
+.gbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.gper{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
+.gper input.i{width:150px;padding:5px 8px;height:auto;font-size:13px}
+.gtit{font-size:17px}
+.gbtn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 8px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink2);display:inline-flex;align-items:center;gap:4px}
+.gbtn:disabled{opacity:.4;cursor:default}
+.gwrap{overflow:auto;max-height:calc(100vh - 290px)}
+table.g{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}
+table.g th,table.g td{padding:5px 7px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+table.g th.n,table.g td.n{text-align:right}
+table.g thead th{position:sticky;background:#f8f7f4;font-weight:700;color:var(--ink2);z-index:2}
+table.g thead tr:first-child th{top:0;cursor:pointer;user-select:none}
+table.g thead tr.gf th{top:29px;padding:3px 4px;cursor:default}
+table.g .gs{font-size:9px;margin-left:3px;color:var(--brand-d)}
+table.g tr.gf input,table.g tr.gf select{width:100%;min-width:50px;border:1px solid var(--line);border-radius:6px;padding:3px 5px;font:inherit;font-size:12px;background:#fff}
+table.g td.gn,table.g th.gn{width:34px;min-width:34px;text-align:center;color:var(--ink3);background:#f8f7f4}
+table.g tbody tr{cursor:pointer}
+table.g tbody tr:nth-child(even) td{background:#fcfbf9}
+table.g tbody tr:hover td{background:var(--info-l)}
+table.g tbody tr.sel td{background:var(--brand-l)!important}
+table.g tbody tr.gx td:not(.gn){color:var(--bad)}
+table.g td .tag{font-size:11px;padding:1px 7px}
+.gfoot{display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap;font-size:13px}
+.gfoot .gbtn.xl{color:var(--ok)}
+.gpg{width:48px!important;padding:3px 6px!important;height:auto!important;text-align:center;display:inline-block}
+.gper2{width:auto!important;padding:3px 6px!important;height:auto!important;display:inline-block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Layout */
@@ -332,8 +379,8 @@ table.nom td.d1{background:var(--ok-l);font-weight:700}table.nom td.dh{backgroun
 <div id="toast"></div>
 <script src="config.js"></script>
 <script src="seed.js"></script>
-<script src="xlsx-lite.js?v=20261214b"></script>
-<script src="app.js?v=20261214b"></script>
+<script src="xlsx-lite.js?v=20261215c"></script>
+<script src="app.js?v=20261215c"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:' && window.I2M_CONFIG && I2M_CONFIG.supabaseUrl) {
   navigator.serviceWorker.register('sw.js').catch(()=>{});
