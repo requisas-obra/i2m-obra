@@ -680,19 +680,25 @@ const tag = (m, e) => { const x = m[e] || [e, '']; return `<span class="tag ${x[
 function barra(a, b) { const p = b ? a / b * 100 : (a > 0 ? 101 : 0); const c = p > 100.01 ? 'b' : p >= 90 ? 'w' : ''; return `<div class="bar" title="${Math.round(p)}%"><i class="${c}" style="width:${Math.min(100, p)}%"></i></div>`; }
 
 // Buscador de insumos (catálogo + explosión de la obra)
-function buscadorInsumo(input, onPick) {
+// Insumos de ESTA obra: los de su explosión (sin mano de obra/equipo); con almacen=true también los que tienen movimientos aquí
+function insumosDeObra(almacen = false) {
+  const ids = new Set(S.d.presupuesto.filter(p => !esNoMat(p)).map(p => p.insumo_id));
+  if (almacen) { Object.values(S.B || {}).forEach(b => { if (b.ent > 0 || b.sal !== 0 || Math.abs(b.exist) > EPS) ids.add(b.insumo_id); }); (S.d.minimos || []).forEach(m => ids.add(m.insumo_id)); }
+  return S.d.insumos.filter(i => ids.has(i.id));
+}
+function buscadorInsumo(input, onPick, opts = {}) {
   const wrap = input.parentElement; wrap.classList.add('rel');
   let box = null, sel = -1, res = [];
   const cerrar = () => { if (box) box.remove(); box = null; sel = -1; };
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
   input.addEventListener('input', () => {
     const q = norm(input.value).split(/\s+/).filter(Boolean); cerrar(); if (!q.length) return;
-    res = S.d.insumos.filter(i => i.activo !== false && !GRUPOS_NO_MAT.includes(i.familia || '')).map(i => ({ i, h: norm(i.clave + ' ' + i.descripcion + ' ' + (i.descripcion_larga || '')) }))
+    res = (opts.todos ? S.d.insumos : insumosDeObra(opts.almacen)).filter(i => i.activo !== false && !GRUPOS_NO_MAT.includes(i.familia || '')).map(i => ({ i, h: norm(i.clave + ' ' + i.descripcion + ' ' + (i.descripcion_larga || '')) }))
       .filter(x => q.every(w => x.h.includes(w))).map(x => x.i)
       .sort((a, b) => (bal(b.id).pres > 0) - (bal(a.id).pres > 0)).slice(0, 25);
     box = document.createElement('div'); box.className = 'sugg';
     box.innerHTML = res.length ? res.map((i, k) => { const b = bal(i.id); return `<button type="button" data-k="${k}"><div style="font-weight:600">${esc(i.descripcion)}</div><div class="xs"><span class="mono">${esc(i.clave)}</span> · ${esc(i.unidad)} · ${b.pres > 0 ? `explosión ${fCant(b.pres)} · pedido ${fCant(b.req)} · disponible <b>${fCant(Math.max(0, b.pres - b.req))}</b>` : '<span style="color:var(--bad)">fuera de la explosión</span>'}</div></button>`; }).join('')
-      : `<div class="empty" style="padding:12px">Sin resultados. Puedes escribirlo como material fuera de catálogo.</div>`;
+      : `<div class="empty" style="padding:12px">${S.d.presupuesto.length ? 'No está en la explosión de esta obra.' : 'Esta obra todavía no tiene presupuesto cargado.'} Puedes agregarlo como material fuera de catálogo.</div>`;
     wrap.appendChild(box);
     $$('button', box).forEach(b => b.onmousedown = e => { e.preventDefault(); const it = res[+b.dataset.k]; cerrar(); onPick(it); });
   });
@@ -1137,12 +1143,12 @@ function vistaProyecto(V, o) {
         <div class="card" style="margin:0;padding:12px"><b class="sm">Explosión de insumos</b><div class="xs">La usan Requisas, Compras, Almacén, Balance y Costos (mano de obra)</div><div style="margin-top:6px">${P.length ? `<b>${P.length - nMO}</b> materiales${nMO ? ` · <b>${nMO}</b> de mano de obra / herramienta / equipo` : ''}${can.money() ? ` · <b>${fMon(totP)}</b>` : ''}` : '<span class="xs">Sin cargar</span>'}</div></div>
       </div>
       ${can.importar() ? `<div class="sm" style="margin-bottom:8px">${C.length || P.length ? 'Para cambiarlo, vuelve a cargar el presupuesto:' : 'Carga el presupuesto una sola vez:'} la <b>carpeta de la obra de Opus</b> (o un .zip con ella) o un <b>Excel</b> (presupuesto de Opus, explosión de insumos o formato del cliente PEP / PARTIDA). De ahí salen el catálogo de conceptos y la explosión de insumos.</div>
-      <div class="row"><input type="file" id="pjF" accept=".xlsx,.xlsm,.xls,.zip,.rar,.dbf,.fpt" multiple class="i" style="max-width:420px"><button class="btn" id="pjD" type="button">${ic('up', 18)} Elegir carpeta de Opus</button><input type="file" id="pjDF" webkitdirectory multiple hidden><button class="btn" id="pjT" type="button">${ic('down', 18)} Formato de ejemplo</button></div>
+      <div class="row"><button class="btn p" id="pjFB" type="button">${ic('up', 18)} Subir archivo: .zip de Opus o Excel</button><input type="file" id="pjF" accept=".xlsx,.xlsm,.xls,.zip,.rar,.dbf,.fpt" multiple hidden><button class="btn" id="pjD" type="button">${ic('building', 18)} Elegir carpeta de Opus (ya descomprimida)</button><input type="file" id="pjDF" webkitdirectory multiple hidden><button class="btn" id="pjT" type="button">${ic('down', 18)} Formato de ejemplo</button></div>
       <div id="pjR" style="margin-top:12px"></div>` : '<div class="xs">Solo director o gerente cargan el presupuesto.</div>'}
     </div>`;
   if ($('#pjE')) $('#pjE').onclick = () => formObra(o);
   if (!can.importar()) return;
-  $('#pjT').onclick = descargarFormato; $('#pjD').onclick = () => $('#pjDF').click();
+  $('#pjT').onclick = descargarFormato; $('#pjD').onclick = () => $('#pjDF').click(); $('#pjFB').onclick = () => $('#pjF').click();
   $('#pjF').onchange = $('#pjDF').onchange = e => leerPresupuestoProyecto([...e.target.files], o);
 }
 async function leerPresupuestoProyecto(files, o) {
@@ -1250,17 +1256,18 @@ function vistaImportar(V) {
 // ===== CATÁLOGO =====
 VIEWS.catalogo = V => {
   const ed = can.catalogo();
-  V.innerHTML = `<div class="row" style="margin-bottom:12px"><input class="i" id="caQ" placeholder="Buscar en el catálogo…" style="max-width:380px"><select class="i" id="caF" style="max-width:240px"><option value="">Todas las familias</option>${[...new Set(S.d.insumos.map(i => i.familia).filter(Boolean))].map(f => `<option>${esc(f)}</option>`).join('')}</select><span class="sp"></span>${ed ? '<button class="btn p" id="caN">＋ Nuevo insumo</button>' : ''}<button class="btn" id="caX">Descargar Excel</button></div>
-    <div class="alert info">Catálogo genérico, único para todas las obras. Aquí se piden los materiales <b>sin marca</b>; la marca la define el técnico o compras en la requisa / orden de compra.</div><div id="caR"></div>`;
+  const CAT = insumosDeObra(true);
+  V.innerHTML = `<div class="row" style="margin-bottom:12px"><input class="i" id="caQ" placeholder="Buscar en el catálogo…" style="max-width:380px"><select class="i" id="caF" style="max-width:240px"><option value="">Todas las familias</option>${[...new Set(CAT.map(i => i.familia).filter(Boolean))].map(f => `<option>${esc(f)}</option>`).join('')}</select><span class="sp"></span>${ed ? '<button class="btn p" id="caN">＋ Nuevo insumo</button>' : ''}<button class="btn" id="caX">Descargar Excel</button></div>
+    <div class="alert info">Materiales de <b>${esc(S.obra.nombre)}</b>: salen de la explosión de insumos de su presupuesto (más lo que ya tiene movimientos en el almacén de esta obra). No se mezclan materiales de otras obras. Se piden <b>sin marca</b>; la marca la define el técnico o compras.</div><div id="caR"></div>`;
   const pintar = () => {
     const q = $('#caQ').value.trim().toUpperCase(), f = $('#caF').value;
-    const rows = S.d.insumos.filter(i => (!f || i.familia === f) && (!q || (i.clave + ' ' + i.descripcion).toUpperCase().includes(q)));
+    const rows = CAT.filter(i => (!f || i.familia === f) && (!q || (i.clave + ' ' + i.descripcion).toUpperCase().includes(q)));
     $('#caR').innerHTML = `<div class="sm" style="margin:8px 0">${rows.length} insumos</div><div class="tw"><table class="t"><tr><th>Clave</th><th>Descripción genérica</th><th>Unidad</th><th>Familia</th><th>En esta obra</th></tr>${rows.slice(0, 500).map(i => `<tr class="${ed ? 'click' : ''}" data-id="${i.id}"><td class="mono">${esc(i.clave)}</td><td class="d">${esc(i.descripcion)}${i.activo === false ? ' <span class="tag">inactivo</span>' : ''}</td><td>${esc(i.unidad)}</td><td class="xs">${esc(i.familia || '')}</td><td>${bal(i.id).pres > 0 ? '<span class="tag ok">En explosión</span>' : ''}</td></tr>`).join('')}</table></div>`;
     if (ed) $$('#caR tr.click').forEach(tr => tr.onclick = () => editarInsumo(byId('insumos', tr.dataset.id)));
   };
   $('#caQ').oninput = pintar; $('#caF').onchange = pintar; pintar();
   if (ed) $('#caN').onclick = () => editarInsumo(null);
-  $('#caX').onclick = () => exportar('Catalogo de insumos I2M', [{ name: 'Catálogo', rows: [['Clave', 'Descripción genérica', 'Unidad', 'Familia', 'Descripción larga']].concat(S.d.insumos.map(i => [i.clave, i.descripcion, i.unidad, i.familia, i.descripcion_larga])), widths: [22, 60, 8, 24, 80], wrap: [1, 4] }]);
+  $('#caX').onclick = () => exportar('Catalogo de insumos ' + (S.obra.contrato || S.obra.clave), [{ name: 'Catálogo', rows: [['Clave', 'Descripción genérica', 'Unidad', 'Familia', 'Descripción larga']].concat(CAT.map(i => [i.clave, i.descripcion, i.unidad, i.familia, i.descripcion_larga])), widths: [22, 60, 8, 24, 80], wrap: [1, 4] }]);
 };
 function editarInsumo(i) {
   modal(`<h3 style="margin:0 0 12px">${i ? 'Editar insumo' : 'Nuevo insumo'}</h3><div class="grid">
@@ -1316,6 +1323,9 @@ function formRequisa(V) {
       <div class="rel"><input class="i" id="nrB" placeholder="Escribe el material: tubo conduit 16, cable 12, codo pvc…"></div>
       <div class="row" style="margin-top:6px"><button class="btn sm" id="nrLibre">＋ Material fuera de catálogo</button></div>
       <div id="nrL" style="margin-top:12px"></div></div>
+    <div class="card"><h2>${ic('list')} Materiales de la explosión de esta obra<span class="sp"></span><span class="xs" id="nrCn"></span></h2>
+      <div class="row" style="margin-bottom:8px"><select class="i" id="nrCap" style="max-width:300px"><option value="">Todos los capítulos</option>${[...new Set(S.d.presupuesto.filter(p => !esNoMat(p)).map(p => p.capitulo || 'SIN CAPÍTULO'))].sort().map(c => `<option>${esc(c)}</option>`).join('')}</select><input class="i" id="nrQ2" placeholder="Filtrar la lista…" style="max-width:260px"><label class="sm row" style="gap:4px"><input type="checkbox" id="nrDisp"> Solo con disponible</label></div>
+      <div id="nrLis"></div></div>
     <div id="nrAl"></div>
     <div class="row"><a class="btn" href="#requisas">Cancelar</a><span class="sp"></span><button class="btn p" id="nrOk">Enviar requisa</button></div>`;
   const pintar = () => {
@@ -1335,10 +1345,22 @@ function formRequisa(V) {
         <input class="i num" style="width:110px" inputmode="decimal" data-k="${k}" value="${esc(l.cantidad)}" placeholder="Cant."><span class="sm" style="width:46px">${esc(l.unidad)}</span><button class="btn sm bad" data-del="${k}">✕</button></div></div>`;
     }).join('') : '<div class="empty" style="padding:14px">Agrega materiales con el buscador.</div>';
     $$('#nrL input[data-k]').forEach(inp => inp.onchange = () => { L[+inp.dataset.k].cantidad = inp.value; setTimeout(pintar); });
-    $$('#nrL [data-del]').forEach(b => b.onclick = () => { L.splice(+b.dataset.del, 1); setTimeout(pintar); });
+    $$('#nrL [data-del]').forEach(b => b.onclick = () => { L.splice(+b.dataset.del, 1); setTimeout(() => { pintar(); pintarLista(); }); });
     $('#nrAl').innerHTML = excede ? `<div class="alert bad">⚠ Esta requisa se pasa de la explosión de insumos (o trae material fuera de catálogo). Al enviarla quedará <b>por autorizar</b> por el gerente o el director.</div>` : '';
   };
-  buscadorInsumo($('#nrB'), i => { L.push({ insumo_id: i.id, clave: i.clave, descripcion: i.descripcion, unidad: i.unidad, cantidad: '' }); $('#nrB').value = ''; pintar(); setTimeout(() => { const ins = $$('#nrL input[data-k]'); ins[ins.length - 1].focus(); }, 30); });
+  const agregar = i => { const k0 = L.findIndex(l => l.insumo_id === i.id); if (k0 < 0) L.push({ insumo_id: i.id, clave: i.clave, descripcion: i.descripcion, unidad: i.unidad, cantidad: '' }); $('#nrB').value = ''; pintar(); pintarLista(); setTimeout(() => { const ins = $$('#nrL input[data-k]'); const t = ins[k0 < 0 ? ins.length - 1 : k0]; if (t) { t.focus(); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, 30); };
+  buscadorInsumo($('#nrB'), agregar);
+  // listado de la explosión para escoger sin tener que escribir
+  const LIS = (() => { const m = {}; S.d.presupuesto.filter(p => !esNoMat(p)).forEach(p => { const i = insumo(p.insumo_id); if (!i || i.activo === false) return; const x = m[i.id] || (m[i.id] = { i, caps: new Set() }); x.caps.add(p.capitulo || 'SIN CAPÍTULO'); }); return Object.values(m).sort((a, b) => a.i.descripcion.localeCompare(b.i.descripcion)); })();
+  const pintarLista = () => {
+    const cap = $('#nrCap').value, q = nrmE($('#nrQ2').value), sd = $('#nrDisp').checked, ya = new Set(L.map(l => l.insumo_id));
+    const F = LIS.filter(x => (!cap || x.caps.has(cap)) && (!q || nrmE(x.i.clave + ' ' + x.i.descripcion).includes(q)) && (!sd || bal(x.i.id).pres - bal(x.i.id).req > EPS));
+    $('#nrCn').textContent = `${F.length} de ${LIS.length} materiales`;
+    $('#nrLis').innerHTML = !LIS.length ? `<div class="empty" style="padding:12px">Esta obra todavía no tiene explosión de insumos cargada.${can.importar() ? ` <a href="#proyectos/${S.obra.id}">Cárgala en Proyectos</a>.` : ''}</div>`
+      : `<div class="tw" style="max-height:420px"><table class="t"><tr><th class="hm">Clave</th><th>Material</th><th>Unidad</th><th class="n">Explosión</th><th class="n">Ya pedido</th><th class="n">Disponible</th><th></th></tr>${F.slice(0, 300).map(x => { const b = bal(x.i.id), d = b.pres - b.req; return `<tr class="${ya.has(x.i.id) ? 'sel' : ''}"><td class="mono hm xs">${esc(x.i.clave)}</td><td class="d">${esc(x.i.descripcion)}<div class="xs">${esc([...x.caps].join(' · ').slice(0, 120))}</div></td><td>${esc(x.i.unidad)}</td><td class="n">${fCant(b.pres)}</td><td class="n">${fCant(b.req)}</td><td class="n" style="${d <= EPS ? 'color:var(--bad)' : ''}"><b>${fCant(d)}</b></td><td><button class="btn sm ${ya.has(x.i.id) ? '' : 'p'}" data-ad="${x.i.id}" type="button">${ya.has(x.i.id) ? 'Agregado' : '＋ Agregar'}</button></td></tr>`; }).join('')}</table></div>${F.length > 300 ? '<div class="xs" style="margin-top:6px">Se muestran los primeros 300: usa el filtro o el capítulo para encontrar más.</div>' : ''}`;
+    $$('#nrLis [data-ad]').forEach(b => b.onclick = () => agregar(insumo(b.dataset.ad)));
+  };
+  $('#nrCap').onchange = pintarLista; $('#nrQ2').oninput = pintarLista; $('#nrDisp').onchange = pintarLista; pintarLista();
   $('#nrLibre').onclick = () => {
     modal(`<h3 style="margin:0 0 12px">Material fuera de catálogo</h3><div class="grid"><label class="f">Descripción<input class="i" id="mlD"></label><label class="f">Unidad<input class="i" id="mlU" placeholder="PZA, M, KG…"></label></div><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" id="mlX">Cancelar</button><button class="btn p" id="mlOk">Agregar</button></div>`, (box, close) => {
       $('#mlX', box).onclick = close; $('#mlOk', box).onclick = () => { const d = $('#mlD', box).value.trim().toUpperCase(); if (!d) return; L.push({ insumo_id: null, descripcion: d, unidad: $('#mlU', box).value.trim().toUpperCase(), cantidad: '' }); close(); pintar(); };
@@ -2111,7 +2133,7 @@ function formMovimiento(W, tipo, pre = {}) {
   if ($('#fmFmt')) $('#fmFmt').onclick = formatoInventarioInicial;
   if ($('#fmXl')) $('#fmXl').onchange = async () => { const f = $('#fmXl').files[0]; if (!f) return; try { const r = await importarInventarioInicial(f, L); pintar();
     $('#fmXr').innerHTML = `${r.ok} renglones cargados${r.nuevos.length ? ` · <b style="color:var(--bad)">${r.nuevos.length} no están en el catálogo</b> (${esc(r.nuevos.slice(0, 4).map(x => x.descripcion).join(', '))}${r.nuevos.length > 4 ? '…' : ''}): agrégalos al catálogo y vuelve a subir` : ''}`; } catch (er) { toast(er.message, 4500); } $('#fmXl').value = ''; };
-  buscadorInsumo($('#fmB'), i => { L.push({ insumo_id: i.id, descripcion: i.descripcion, unidad: i.unidad, cantidad: '' }); $('#fmB').value = ''; pintar(); });
+  buscadorInsumo($('#fmB'), i => { L.push({ insumo_id: i.id, descripcion: i.descripcion, unidad: i.unidad, cantidad: '' }); $('#fmB').value = ''; pintar(); }, { almacen: true });
   if ($('#fmO')) $('#fmO').onchange = () => { const o = byId('ordenes_compra', $('#fmO').value); if (!o) return; $('#fmPv').value = o.proveedor || ''; L.length = 0; ocItems(o.id).forEach(it => { const rec = S.d.mov_items.filter(m => m.oc_item_id === it.id).reduce((a, m) => a + ((byId('movimientos', m.mov_id) || {}).tipo === 'dev_proveedor' ? -num(m.cantidad) : num(m.cantidad)), 0); if (rec > EPS) L.push({ insumo_id: it.insumo_id, oc_item_id: it.id, descripcion: it.descripcion, unidad: it.unidad, cantidad: '', max: rec }); }); pintar(); };
   if ($('#fmR')) $('#fmR').onchange = () => { const r = byId('requisiciones', $('#fmR').value); if (!r) return; L.length = 0; reqItems(r.id).forEach(it => { const ent = entregadoReq(r.id, it.insumo_id, it.descripcion); if (ent > EPS && it.insumo_id) L.push({ insumo_id: it.insumo_id, descripcion: it.descripcion, unidad: it.unidad, cantidad: '', max: ent }); }); pintar(); };
   pintar();
@@ -2248,7 +2270,7 @@ function vistaInventario(W) {
 }
 function minimoOtroInsumo() {
   modal(`<h3 class="mh">Existencia mínima</h3><div class="rel"><input class="i" id="mnB" placeholder="Busca el insumo…"></div><div id="mnS" class="sm" style="margin:10px 0"></div><label class="f">Mínimo<input class="i num" id="mnV" inputmode="decimal"></label><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" id="mnX">Cancelar</button><button class="btn p" id="mnOk">Guardar</button></div>`, (box, close) => {
-    let sel = null; buscadorInsumo($('#mnB', box), i => { sel = i; $('#mnS', box).textContent = i.descripcion + ' · ' + i.unidad; $('#mnB', box).value = ''; });
+    let sel = null; buscadorInsumo($('#mnB', box), i => { sel = i; $('#mnS', box).textContent = i.descripcion + ' · ' + i.unidad; $('#mnB', box).value = ''; }, { almacen: true });
     $('#mnX', box).onclick = close; $('#mnOk', box).onclick = async () => { if (!sel) return toast('Elige el insumo'); await guardarMinimo(sel.id, $('#mnV', box).value); close(); ir('almacen/inventario'); };
   });
 }
