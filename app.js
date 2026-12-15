@@ -1056,21 +1056,33 @@ function elegirObraOpus(obras, cont, campo) {
     $('#opOk').onclick = () => res(obras[+$('input[name=opO]:checked').value]);
   });
 }
+// Traduce los errores de la base de datos a algo que se entienda
+function explicaErrorBD(er) {
+  const m = String((er && er.message) || er || '');
+  if (/contrato_conceptos|estimaciones|est_items|contrato_config/i.test(m) && /exist|schema cache|not find|no existe/i.test(m)) return 'Falta preparar la base de datos para el catálogo del contrato: en Supabase › SQL Editor corre el archivo "actualizacion_base_14-12-2026 (estimaciones).sql" y vuelve a intentar.';
+  if (/folio/i.test(m) && /exist|schema cache|not find/i.test(m)) return 'Falta correr en Supabase el archivo "actualizacion_base_15-12-2026 (folios automaticos).sql".';
+  if (/permiso|permission|row-level|policy|42501/i.test(m)) return 'Tu usuario no tiene permiso para cargar el presupuesto de esta obra. Revisa en Usuarios y permisos que tenga "Cargar presupuesto" y que esté asignado a la obra.';
+  if (/duplicate|unique|23505/i.test(m)) return 'Hay claves repetidas que ya existen en el catálogo de insumos. Mándame este mensaje para revisarlo.';
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Se cortó la conexión a internet mientras guardaba. Vuelve a intentar con buena señal.';
+  if (/too large|413|payload/i.test(m)) return 'El presupuesto es muy grande para mandarlo de una vez. Mándame este mensaje para dividirlo.';
+  return 'Mándame una captura de este mensaje para revisarlo.';
+}
+async function insertarPorPartes(tabla, filas, n = 300) { const out = []; for (let i = 0; i < filas.length; i += n) out.push(...(await DB.insert(tabla, filas.slice(i, i + n)) || [])); return out; }
 // ===== Guardar presupuesto (se usa en Proyectos y en las cargas sueltas) =====
 async function guardarExplosion(rows, rep, fuente) {
   const map = {}; S.d.insumos.forEach(i => map[i.clave] = i.id);
   const nuevos = []; const vistos = new Set();
   rows.forEach(r => { if (!map[r.clave] && !vistos.has(r.clave)) { vistos.add(r.clave); nuevos.push({ clave: r.clave, descripcion: r.descripcion, descripcion_larga: r.larga, unidad: r.unidad, familia: r.familia, activo: true }); } });
-  if (nuevos.length) (await DB.insert('insumos', nuevos)).forEach(i => map[i.clave] = i.id);
+  if (nuevos.length) (await insertarPorPartes('insumos', nuevos)).forEach(i => map[i.clave] = i.id);
   if (rep) await DB.remove('presupuesto', 'obra_id', S.obra.id);
-  if (rows.length) await DB.insert('presupuesto', rows.map(r => ({ obra_id: S.obra.id, insumo_id: map[r.clave], capitulo: r.capitulo, partida: r.grupo && r.grupo !== 'MATERIALES' ? r.grupo : '', cantidad: r.cantidad, costo_unitario: r.costo_unitario })));
+  if (rows.length) await insertarPorPartes('presupuesto', rows.map(r => ({ obra_id: S.obra.id, insumo_id: map[r.clave], capitulo: r.capitulo, partida: r.grupo && r.grupo !== 'MATERIALES' ? r.grupo : '', cantidad: r.cantidad, costo_unitario: r.costo_unitario })));
   await log('presupuesto', null, 'importar', `Explosión de insumos cargada desde "${fuente}": ${rows.length} renglones, ${nuevos.length} insumos nuevos`);
 }
 async function guardarConceptos(rows, modo, fuente) {
   const tipo = modo === 'rep' ? 'ORDINARIO' : modo;
   if (modo === 'rep') await DB.remove('contrato_conceptos', 'obra_id', S.obra.id);
   let ord = modo === 'rep' ? 0 : conceptosObra().reduce((m, x) => Math.max(m, num(x.orden)), 0);
-  if (rows.length) await DB.insert('contrato_conceptos', rows.map(r => ({ clave: r.clave, descripcion: r.descripcion, unidad: r.unidad, cantidad: r.cantidad, pu: r.pu, partida: r.partida, subpartida: r.subpartida, obra_id: S.obra.id, tipo, orden: ++ord })));
+  if (rows.length) await insertarPorPartes('contrato_conceptos', rows.map(r => ({ clave: r.clave, descripcion: r.descripcion, unidad: r.unidad, cantidad: r.cantidad, pu: r.pu, partida: r.partida, subpartida: r.subpartida, obra_id: S.obra.id, tipo, orden: ++ord })));
   await log('contrato_conceptos', null, 'importar', `Catálogo del contrato cargado desde "${fuente}": ${rows.length} conceptos (${tipo})`);
   if (tipo === 'ORDINARIO') {   // el monto del contrato se jala solo del presupuesto (conceptos ordinarios)
     const tNuevo = rows.reduce((a, r) => a + num(r.cantidad) * num(r.pu), 0);
@@ -1190,10 +1202,13 @@ async function leerPresupuestoProyecto(files, o) {
       const quita = [usaC && !hayEst && conceptosObra().length ? `${conceptosObra().length} conceptos del catálogo` : '', usaE && S.d.presupuesto.length ? `${S.d.presupuesto.length} renglones de la explosión` : ''].filter(Boolean);
       if (quita.length && await confirmar('Reemplazar presupuesto', `Se reemplazan ${quita.join(' y ')} de ${o.nombre} por lo que acabas de cargar.`, { ok: 'Reemplazar', peligro: true }) === null) return;
       const tipo = hayEst ? ($('#pjCT') ? $('#pjCT').value : 'ADICIONAL') : 'rep';
-      await accion(ev.target, async () => {
-        if (usaE) await guardarExplosion(filasEx(), true, fuente);
-        if (usaC) await guardarConceptos(CO, tipo, fuente);
-      });
+      let paso = '';
+      try {
+        await accion(ev.target, async () => {
+          if (usaE) { paso = 'la explosión de insumos'; await guardarExplosion(filasEx(), true, fuente); }
+          if (usaC) { paso = 'el catálogo del contrato'; await guardarConceptos(CO, tipo, fuente); }
+        });
+      } catch (er) { R.insertAdjacentHTML('afterbegin', `<div class="alert bad"><b>No se pudo guardar ${paso}.</b><br>${esc(explicaErrorBD(er))}<div class="xs" style="margin-top:4px">Mensaje técnico: ${esc(er.message || er)}</div></div>`); R.scrollIntoView({ behavior: 'smooth' }); return; }
       toast('Presupuesto del proyecto guardado'); irA('proyectos/' + o.id);
     };
   } catch (er) { R.innerHTML = `<div class="alert bad">${esc(er.message)}</div>`; }
