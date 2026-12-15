@@ -793,6 +793,7 @@ VIEWS.inicio = V => {
 // ===== EXPLOSIÓN DE INSUMOS / PRESUPUESTO =====
 VIEWS.explosion = (V, sub) => {
   if (sub === 'importar') { location.replace('#proyectos/' + S.obra.id); return; }
+  if (esPC()) return tablaExplosion(V);
   const money = can.money();
   const caps = [...new Set(S.d.presupuesto.map(p => p.capitulo || 'SIN CAPÍTULO'))];
   V.innerHTML = `<div class="row" style="margin-bottom:12px">
@@ -1277,6 +1278,7 @@ VIEWS.requisas = (V, sub) => {
   if (sub) return detalleRequisa(V, sub);
   const todas = S.d.requisiciones.filter(r => can.verTodasReq() || r.solicitante_id === S.me.id).slice().reverse();
   const F = [['', 'Todas'], ['por_autorizar', 'Por autorizar'], ['pendiente', 'Nuevas'], ['aprobada', 'Autorizadas'], ['en_oc', 'En compra'], ['surtida', 'Surtidas'], ['rechazada', 'Rechazadas']];
+  if (esPC()) return tablaReq(V, todas);
   let f = S._fReq || '';
   V.innerHTML = `<div class="row" style="margin-bottom:10px"><input class="i" id="rqQ" placeholder="Buscar folio, frente, material…" style="max-width:340px"><span class="sp"></span>${can.crearReq() ? `<a class="btn p" href="#requisas/nueva">${ic('plus', 18)} Nueva requisa</a>` : ''}</div>
     <div class="tabs" id="rqT">${F.map(([k, t]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${t} <span class="xs">${k ? todas.filter(r => r.estado === k).length : todas.length}</span></button>`).join('')}</div><div class="card" style="padding:0" id="rqL"></div>`;
@@ -1398,10 +1400,11 @@ function itemOC(o) {
 const esPC = () => window.matchMedia('(min-width: 861px)').matches;
 function tablaGrid(el, cfg) {
   S._grid = S._grid || {};
-  const st = S._grid[cfg.id] = S._grid[cfg.id] || { f: {}, sort: cfg.sort || null, dir: cfg.dir || -1, page: 1, per: 100, desde: '', hasta: '', sel: null };
+  const st = S._grid[cfg.id] = S._grid[cfg.id] || { f: {}, sort: cfg.sort || null, dir: cfg.dir || -1, page: 1, per: cfg.per || 100, desde: '', hasta: '', sel: null, ms: new Set() };
+  const K = r => String(cfg.key(r));
   const val = (c, r) => { const v = c.v(r); return v == null ? '' : v; };
-  const txt = (c, r) => { const v = val(c, r); return c.tipo === 'mon' || c.tipo === 'num' ? String(v) : c.tipo === 'fecha' ? fFecha(v) : String(v); };
-  const opciones = c => c.opciones || [...new Set(cfg.rows.map(r => String(val(c, r))).filter(Boolean))].sort();
+  const txt = (c, r) => { const v = val(c, r); return c.tipo === 'fecha' ? fFecha(v) : String(v); };
+  const opciones = c => c.opciones || [...new Set(cfg.rows.map(r => String(val(c, r))).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
   const filtrar = () => {
     let R = cfg.rows;
     if (cfg.fecha && (st.desde || st.hasta)) R = R.filter(r => { const d = String(cfg.fecha(r) || '').slice(0, 10); return (!st.desde || d >= st.desde) && (!st.hasta || d <= st.hasta); });
@@ -1413,50 +1416,263 @@ function tablaGrid(el, cfg) {
     if (st.sort) { const c = cfg.cols.find(x => x.k === st.sort); if (c) R = R.slice().sort((a, b) => { const x = val(c, a), y = val(c, b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true })) * st.dir; }); }
     return R;
   };
-  const W = c => c.w ? `style="min-width:${c.w}px;max-width:${c.w * 1.6}px"` : '';
+  const W = c => c.w ? `style="min-width:${c.w}px;max-width:${Math.round(c.w * 1.6)}px"` : '';
+  const N = c => c.tipo === 'mon' || c.tipo === 'num' ? 'n' : '';
+  const haySum = cfg.cols.some(c => c.sum);
   el.innerHTML = `${cfg.arriba || ''}
     <div class="gtool" id="${cfg.id}T"></div>
     <div class="gbox">
-      <div class="gbar">${cfg.fecha ? `<span class="gper">${ic('clock', 16)} Periodo <input type="date" class="i" id="${cfg.id}D" value="${st.desde}"> a <input type="date" class="i" id="${cfg.id}H" value="${st.hasta}"><button class="gbtn" id="${cfg.id}L" title="Quitar filtros">${ic('x', 16)}</button></span>` : `<button class="gbtn" id="${cfg.id}L" title="Quitar filtros">${ic('x', 16)}</button>`}<span class="sp"></span><b class="gtit">${esc(cfg.titulo)}</b></div>
-      <div class="gwrap"><table class="g"><thead>
-        <tr><th class="gn">#</th>${cfg.cols.map(c => `<th data-s="${c.k}" ${W(c)} class="${c.tipo === 'mon' || c.tipo === 'num' ? 'n' : ''}">${esc(c.t)}<span class="gs">${st.sort === c.k ? (st.dir > 0 ? '▲' : '▼') : ''}</span></th>`).join('')}</tr>
+      <div class="gbar">${cfg.fecha ? `<span class="gper">${ic('clock', 16)} Periodo <input type="date" class="i" id="${cfg.id}D" value="${st.desde}"> a <input type="date" class="i" id="${cfg.id}H" value="${st.hasta}"></span>` : ''}<button class="gbtn" id="${cfg.id}L" data-tip="Quitar filtros">${ic('x', 16)}</button>${cfg.barra || ''}<span class="sp"></span><b class="gtit">${esc(cfg.titulo)}</b></div>
+      <div class="gwrap"><table class="g ${cfg.clsTabla || ''}"><thead>
+        <tr><th class="gn">${cfg.multi ? `<input type="checkbox" id="${cfg.id}A" title="Seleccionar todos los filtrados">` : '#'}</th>${cfg.cols.map(c => `<th data-s="${c.k}" ${W(c)} class="${N(c)} ${c.thc || ''}">${c.th || esc(c.t)}<span class="gs">${st.sort === c.k ? (st.dir > 0 ? '▲' : '▼') : ''}</span></th>`).join('')}</tr>
         <tr class="gf"><th class="gn"></th>${cfg.cols.map(c => `<th>${c.sel ? `<select data-f="${c.k}"><option value="">TODOS</option>${opciones(c).map(o => `<option ${st.f[c.k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : c.nofiltro ? '' : `<input data-f="${c.k}" value="${esc(st.f[c.k] || '')}">`}</th>`).join('')}</tr>
-      </thead><tbody id="${cfg.id}B"></tbody></table></div>
-      <div class="gfoot"><button class="gbtn xl" id="${cfg.id}X" title="Descargar a Excel lo filtrado">${ic('down', 16)} Excel</button><span class="sp"></span><span id="${cfg.id}P"></span><span class="sp"></span><span class="xs" id="${cfg.id}V"></span></div>
+      </thead><tbody id="${cfg.id}B"></tbody>${haySum ? `<tfoot><tr id="${cfg.id}S"></tr></tfoot>` : ''}</table></div>
+      <div class="gfoot"><button class="gbtn xl" id="${cfg.id}X">${ic('down', 16)} Excel</button><span class="sp"></span><span id="${cfg.id}P"></span><span class="sp"></span><span class="xs" id="${cfg.id}V"></span></div>
     </div>`;
   const B = $('#' + cfg.id + 'B');
+  const seleccion = () => cfg.multi ? cfg.rows.filter(r => st.ms.has(K(r))) : cfg.rows.filter(r => K(r) === st.sel);
   const pintarTool = () => {
-    const r = cfg.rows.find(x => cfg.key(x) === st.sel) || null;
-    $('#' + cfg.id + 'T').innerHTML = cfg.toolbar.filter(b => !b.puede || b.puede()).map((b, k) => { const ok = !b.req || (r && (!b.en || b.en(r))); return `<button class="gtb ${b.c || ''}" data-k="${k}" aria-label="${esc(b.t)}" data-tip="${esc(b.t)}${b.req && !r ? ' · selecciona un renglón' : ''}" ${ok ? '' : 'disabled'}>${ic(b.ic, 19)}</button>`; }).join('') + (cfg.toolbar.length ? `<span class="gtsel xs">${r ? 'Seleccionado: <b>' + esc(cfg.nombreSel ? cfg.nombreSel(r) : '') + '</b>' : 'Da clic en un renglón para activar los botones'}</span>` : '');
+    const sels = seleccion(), r = sels.length === 1 ? sels[0] : null;
     const lista = cfg.toolbar.filter(b => !b.puede || b.puede());
-    $$('#' + cfg.id + 'T [data-k]').forEach(x => x.onclick = e => lista[+x.dataset.k].fn(r, e.currentTarget));
-    const xb = document.createElement('button'); xb.className = 'gtb c-xls'; xb.setAttribute('data-tip', 'Descargar a Excel lo filtrado'); xb.setAttribute('aria-label', 'Excel'); xb.innerHTML = ic('xls', 19); xb.onclick = () => $('#' + cfg.id + 'X').click();
-    const sel = $('#' + cfg.id + 'T .gtsel'); $('#' + cfg.id + 'T').insertBefore(xb, sel);
+    $('#' + cfg.id + 'T').innerHTML = lista.map((b, k) => { const ok = b.req === 'multi' ? sels.length > 0 && (!b.en || sels.every(b.en)) : !b.req || (r && (!b.en || b.en(r))); return `<button class="gtb ${b.c || ''}" data-k="${k}" aria-label="${esc(b.t)}" data-tip="${esc(b.t)}${b.req && !sels.length ? ' · selecciona un renglón' : ''}" ${ok ? '' : 'disabled'}>${ic(b.ic, 19)}</button>`; }).join('')
+      + `<button class="gtb c-xls" id="${cfg.id}XX" aria-label="Excel" data-tip="Descargar a Excel lo filtrado">${ic('xls', 19)}</button>`
+      + `<span class="gtsel xs">${sels.length > 1 ? `<b>${sels.length}</b> seleccionados` : r ? 'Seleccionado: <b>' + esc(cfg.nombreSel ? cfg.nombreSel(r) : K(r)) + '</b>' : lista.some(b => b.req) ? 'Da clic en un renglón para activar los botones' + (cfg.multi ? ' (puedes marcar varios)' : '') : ''}</span>`;
+    $$('#' + cfg.id + 'T [data-k]').forEach(x => x.onclick = e => lista[+x.dataset.k].fn(r, e.currentTarget, seleccion()));
+    $('#' + cfg.id + 'XX').onclick = () => $('#' + cfg.id + 'X').click();
   };
   const pintar = () => {
     const R = filtrar(), n = R.length, pags = Math.max(1, Math.ceil(n / st.per)); st.page = Math.min(Math.max(1, st.page), pags);
     const a = (st.page - 1) * st.per, P = R.slice(a, a + st.per);
-    B.innerHTML = P.length ? P.map((r, i) => `<tr data-id="${esc(cfg.key(r))}" class="${cfg.key(r) === st.sel ? 'sel' : ''} ${cfg.clase ? cfg.clase(r) : ''}"><td class="gn">${a + i + 1}</td>${cfg.cols.map(c => `<td ${W(c)} class="${c.tipo === 'mon' || c.tipo === 'num' ? 'n' : ''}" title="${esc(txt(c, r))}">${c.html ? c.html(r) : c.tipo === 'mon' ? fMon(val(c, r)) : c.tipo === 'num' ? fCant(val(c, r)) : esc(txt(c, r))}</td>`).join('')}</tr>`).join('')
-      : `<tr><td class="gn"></td><td colspan="${cfg.cols.length}" class="xs" style="padding:18px">Sin renglones con estos filtros.</td></tr>`;
+    const esSel = r => cfg.multi ? st.ms.has(K(r)) : K(r) === st.sel;
+    B.innerHTML = P.length ? P.map((r, i) => `<tr data-id="${esc(K(r))}" class="${esSel(r) ? 'sel' : ''} ${cfg.clase ? cfg.clase(r) : ''}"><td class="gn">${cfg.multi ? `<input type="checkbox" tabindex="-1" ${esSel(r) ? 'checked' : ''}>` : a + i + 1}</td>${cfg.cols.map(c => `<td ${W(c)} class="${N(c)} ${c.cls ? c.cls(r) : ''}" ${c.tip === false ? '' : `title="${esc(c.tip ? c.tip(r) : txt(c, r))}"`}>${c.html ? c.html(r) : c.tipo === 'mon' ? (val(c, r) === '' ? '' : fMon(val(c, r))) : c.tipo === 'num' ? (val(c, r) === '' ? '' : fCant(val(c, r))) : esc(txt(c, r))}</td>`).join('')}</tr>`).join('')
+      : `<tr><td class="gn"></td><td colspan="${cfg.cols.length}" class="xs" style="padding:18px">${cfg.vacio || 'Sin renglones con estos filtros.'}</td></tr>`;
+    if (haySum) $('#' + cfg.id + 'S').innerHTML = `<td class="gn">Σ</td>` + cfg.cols.map(c => { if (!c.sum) return '<td></td>'; const t = R.reduce((s, r) => s + num(val(c, r)), 0); return `<td class="n" ${W(c)}><b>${c.tipo === 'mon' ? fMon(t) : fCant(t)}</b></td>`; }).join('');
     $('#' + cfg.id + 'P').innerHTML = `<button class="gbtn" data-p="1" ${st.page > 1 ? '' : 'disabled'}>«</button><button class="gbtn" data-p="${st.page - 1}" ${st.page > 1 ? '' : 'disabled'}>‹</button> Página <input class="i gpg" id="${cfg.id}G" value="${st.page}"> de ${pags} <button class="gbtn" data-p="${st.page + 1}" ${st.page < pags ? '' : 'disabled'}>›</button><button class="gbtn" data-p="${pags}" ${st.page < pags ? '' : 'disabled'}>»</button>
-      <select class="i gper2" id="${cfg.id}N">${[50, 100, 250, 500].map(x => `<option ${x === st.per ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+      <select class="i gper2" id="${cfg.id}N">${[50, 100, 250, 500, 1000].map(x => `<option ${x === st.per ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
     $('#' + cfg.id + 'V').textContent = n ? `Ver ${a + 1} - ${a + P.length} de ${n}` : 'Sin renglones';
     $$('#' + cfg.id + 'P [data-p]').forEach(x => x.onclick = () => { st.page = +x.dataset.p; pintar(); });
     $('#' + cfg.id + 'G').onchange = e => { st.page = parseInt(e.target.value) || 1; pintar(); };
     $('#' + cfg.id + 'N').onchange = e => { st.per = +e.target.value; st.page = 1; pintar(); };
     $$('tr[data-id]', B).forEach(tr => {
-      tr.onclick = () => { st.sel = st.sel === tr.dataset.id ? null : tr.dataset.id; $$('tr.sel', B).forEach(x => x.classList.remove('sel')); if (st.sel) tr.classList.add('sel'); pintarTool(); };
-      tr.ondblclick = () => { const r = cfg.rows.find(x => String(cfg.key(x)) === tr.dataset.id); if (r && cfg.abrir) cfg.abrir(r); };
+      tr.onclick = e => {
+        if (e.target.closest('a,button,select,input:not([tabindex="-1"])')) return;
+        const id = tr.dataset.id;
+        if (cfg.multi) { st.ms.has(id) ? st.ms.delete(id) : st.ms.add(id); tr.classList.toggle('sel', st.ms.has(id)); const cb = tr.querySelector('td.gn input'); if (cb) cb.checked = st.ms.has(id); }
+        else { st.sel = st.sel === id ? null : id; $$('tr.sel', B).forEach(x => x.classList.remove('sel')); if (st.sel) tr.classList.add('sel'); }
+        pintarTool();
+      };
+      tr.ondblclick = () => { const r = cfg.rows.find(x => K(x) === tr.dataset.id); if (r && cfg.abrir) cfg.abrir(r); };
     });
+    if (cfg.multi && $('#' + cfg.id + 'A')) $('#' + cfg.id + 'A').checked = R.length > 0 && R.every(r => st.ms.has(K(r)));
     return R;
   };
   $$('[data-f]', el).forEach(i => { const ev = i.tagName === 'SELECT' ? 'onchange' : 'oninput'; i[ev] = () => { st.f[i.dataset.f] = i.value; st.page = 1; pintar(); }; });
   $$('th[data-s]', el).forEach(th => th.onclick = () => { const k = th.dataset.s; if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = 1; } $$('th[data-s] .gs', el).forEach(s => s.textContent = ''); th.querySelector('.gs').textContent = st.dir > 0 ? '▲' : '▼'; pintar(); });
   if ($('#' + cfg.id + 'D')) { $('#' + cfg.id + 'D').onchange = e => { st.desde = e.target.value; st.page = 1; pintar(); }; $('#' + cfg.id + 'H').onchange = e => { st.hasta = e.target.value; st.page = 1; pintar(); }; }
+  if (cfg.multi) $('#' + cfg.id + 'A').onchange = e => { filtrar().forEach(r => e.target.checked ? st.ms.add(K(r)) : st.ms.delete(K(r))); pintar(); pintarTool(); };
   $('#' + cfg.id + 'L').onclick = () => { st.f = {}; st.desde = st.hasta = ''; st.page = 1; tablaGrid(el, cfg); };
-  $('#' + cfg.id + 'X').onclick = () => { const R = filtrar(); exportar(cfg.titulo + ' ' + (S.obra ? S.obra.clave : ''), [{ name: cfg.titulo.slice(0, 30), rows: [cfg.cols.map(c => c.t), ...R.map(r => cfg.cols.map(c => { const v = val(c, r); return c.tipo === 'fecha' ? fFecha(v) : v; }))], widths: cfg.cols.map(c => Math.max(10, Math.round((c.w || 90) / 7))), money: cfg.cols.map((c, k) => c.tipo === 'mon' ? k : -1).filter(k => k >= 0) }]); };
-  if (st.sel && !cfg.rows.some(x => cfg.key(x) === st.sel)) st.sel = null;
+  $('#' + cfg.id + 'X').onclick = () => { const R = filtrar(); const cols = cfg.cols.filter(c => !c.noexcel); exportar(cfg.titulo + ' ' + (S.obra ? S.obra.clave : ''), [{ name: cfg.titulo.slice(0, 30), rows: [cols.map(c => c.t), ...R.map(r => cols.map(c => { const v = c.xl ? c.xl(r) : val(c, r); return c.tipo === 'fecha' ? fFecha(v) : v; }))], widths: cols.map(c => Math.max(8, Math.round((c.w || 90) / 7))), money: cols.map((c, k) => c.tipo === 'mon' ? k : -1).filter(k => k >= 0) }]); };
+  if (st.sel && !cfg.rows.some(x => K(x) === st.sel)) st.sel = null;
+  const vivos = new Set(cfg.rows.map(K)); [...st.ms].forEach(id => { if (!vivos.has(id)) st.ms.delete(id); });
   pintar(); pintarTool();
+  if (cfg.alMontar) cfg.alMontar(el);
+}
+
+// ----- Requisiciones en tabla -----
+function tablaReq(V, todas) {
+  const nOC = r => S.d.ordenes_compra.filter(o => o.req_id === r.id && o.estado !== 'cancelada').length;
+  const mover = async (r, btn, patch, msg) => { await accion(btn, async () => { await DB.update('requisiciones', r.id, patch); if (MODO_DEMO) await log('requisiciones', r.id, 'estado', `Requisa ${r.folio} ${msg} por ${S.me.nombre}`); }); toast('Requisa ' + msg); ir('requisas'); };
+  tablaGrid(V, {
+    id: 'gRQ', titulo: 'Requisiciones', rows: todas, key: r => r.id, sort: 'folio', dir: -1, fecha: r => r.fecha,
+    nombreSel: r => `${r.folio} · ${r.frente || ''}`, abrir: r => { location.hash = 'requisas/' + r.id; },
+    clase: r => r.estado === 'por_autorizar' ? 'gx' : '',
+    cols: [
+      { k: 'folio', t: 'Folio', w: 85, v: r => r.folio, html: r => `<a href="#requisas/${r.id}">${esc(r.folio)}</a>` },
+      { k: 'fecha', t: 'Fecha', w: 85, tipo: 'fecha', v: r => r.fecha },
+      { k: 'frente', t: 'Frente / área', w: 190, v: r => r.frente || '' },
+      { k: 'sol', t: 'Solicitó', w: 140, v: r => r.solicitante || perfilNombre(r.solicitante_id) },
+      { k: 'est', t: 'Status', w: 110, sel: true, v: r => (EST_REQ[r.estado] || [r.estado])[0], html: r => tag(EST_REQ, r.estado) },
+      { k: 'pres', t: 'Presupuesto', w: 100, sel: true, v: r => r.excede ? 'Se pasa' : 'Dentro', html: r => r.excede ? '<span class="tag bad">Se pasa</span>' : '<span class="xs">Dentro</span>' },
+      { k: 'para', t: 'Para cuándo', w: 90, tipo: 'fecha', v: r => r.fecha_requerida || '' },
+      { k: 'mat', t: 'Materiales', w: 70, tipo: 'num', nofiltro: true, v: r => reqItems(r.id).length },
+      { k: 'desc', t: 'Material (resumen)', w: 220, v: r => reqItems(r.id).map(i => i.descripcion).join(' · ') },
+      { k: 'oc', t: 'OC', w: 50, tipo: 'num', nofiltro: true, v: nOC },
+      { k: 'aut', t: 'Autorizó', w: 130, v: r => perfilNombre(r.autorizada_por) },
+      { k: 'nota', t: 'Notas / motivo', w: 160, v: r => r.motivo_rechazo || r.notas || '' },
+    ],
+    toolbar: [
+      { ic: 'plus', t: 'Nueva requisa', c: 'c-new', puede: () => can.crearReq(), fn: () => { location.hash = 'requisas/nueva'; } },
+      { ic: 'list', t: 'Ver detalle', c: 'c-ver', req: true, fn: r => { location.hash = 'requisas/' + r.id; } },
+      { ic: 'thup', t: 'Autorizar requisa', c: 'c-aut', req: true, puede: () => can.autorizarReq(), en: r => r.estado === 'por_autorizar', fn: (r, b) => mover(r, b, { estado: 'aprobada', autorizada_por: S.me.id, autorizada_en: new Date().toISOString() }, 'autorizada') },
+      { ic: 'thdn', t: 'Rechazar requisa', c: 'c-rec', req: true, puede: () => can.autorizarReq(), en: r => r.estado === 'por_autorizar', fn: async r => { const m = await confirmar('Rechazar requisa', `${r.folio}. El residente verá el motivo.`, { ok: 'Rechazar', peligro: true, pedir: 'Motivo' }); if (m === null) return; mover(r, null, { estado: 'rechazada', motivo_rechazo: m, autorizada_por: S.me.id, autorizada_en: new Date().toISOString() }, 'rechazada'); } },
+      { ic: 'cart', t: 'Generar orden de compra', c: 'c-env', req: true, puede: () => can.crearOC(), en: r => ['pendiente', 'aprobada', 'en_oc'].includes(r.estado) && reqItems(r.id).some(i => num(i.cantidad) - enOCporItem(i.id) > EPS), fn: r => { location.hash = 'oc/nueva:' + r.id; } },
+      { ic: 'truck', t: 'Entregar de almacén', c: 'c-rcb', req: true, puede: () => can.almacen(), en: r => ['pendiente', 'aprobada', 'en_oc'].includes(r.estado), fn: r => { location.hash = 'almacen/entregar/' + r.id; } },
+      { ic: 'print', t: 'Imprimir / PDF', c: 'c-imp', req: true, fn: r => imprimirRequisa(r) },
+      { ic: 'x', t: 'Cancelar requisa', c: 'c-can', req: true, en: r => ['pendiente', 'por_autorizar'].includes(r.estado) && (r.solicitante_id === S.me.id || can.autorizarReq()), fn: async r => { if (await confirmar('Cancelar requisa', `${r.folio} quedará como rechazada (cancelada).`, { ok: 'Cancelar requisa', peligro: true }) === null) return; mover(r, null, { estado: 'rechazada', motivo_rechazo: 'Cancelada por ' + S.me.nombre }, 'cancelada'); } },
+    ],
+  });
+}
+// ----- Explosión de insumos en tabla -----
+function tablaExplosion(V) {
+  const money = can.money();
+  const I = p => insumo(p.insumo_id) || {};
+  tablaGrid(V, {
+    id: 'gEX', titulo: 'Explosión de insumos', rows: S.d.presupuesto, key: p => p.id, sort: 'cap', dir: 1, per: 250,
+    vacio: S.d.presupuesto.length ? 'Sin resultados.' : `Esta obra todavía no tiene presupuesto. ${can.importar() ? `<a href="#proyectos/${S.obra.id}">Cárgalo en Proyectos</a>.` : ''}`,
+    nombreSel: p => `${I(p).clave} · ${(I(p).descripcion || '').slice(0, 60)}`, abrir: p => verInsumo(p.insumo_id),
+    clase: p => bal(p.insumo_id).exc ? 'gx' : '',
+    cols: [
+      { k: 'cap', t: 'Capítulo', w: 170, sel: true, v: p => p.capitulo || 'SIN CAPÍTULO' },
+      { k: 'grp', t: 'Grupo', w: 110, sel: true, v: p => p.partida || 'MATERIALES' },
+      { k: 'cla', t: 'Clave', w: 110, v: p => I(p).clave || '' },
+      { k: 'des', t: 'Descripción genérica', w: 260, v: p => I(p).descripcion || '' },
+      { k: 'uni', t: 'Unidad', w: 55, sel: true, v: p => I(p).unidad || '' },
+      { k: 'can', t: 'Explosión', w: 85, tipo: 'num', v: p => r4(num(p.cantidad)) },
+    ].concat(money ? [
+      { k: 'pu', t: 'Costo unit.', w: 90, tipo: 'mon', v: p => num(p.costo_unitario) },
+      { k: 'imp', t: 'Importe', w: 110, tipo: 'mon', sum: true, v: p => r4(num(p.cantidad) * num(p.costo_unitario)) },
+    ] : []).concat([
+      { k: 'ped', t: 'Pedido', w: 75, tipo: 'num', nofiltro: true, v: p => r4(bal(p.insumo_id).req) },
+      { k: 'com', t: 'Comprado', w: 80, tipo: 'num', nofiltro: true, v: p => r4(bal(p.insumo_id).comp) },
+      { k: 'av', t: '% comprado', w: 90, nofiltro: true, v: p => { const b = bal(p.insumo_id); return b.pres ? Math.round(b.comp / b.pres * 100) : 0; }, html: p => { const b = bal(p.insumo_id); return barra(b.comp, b.pres); } },
+      { k: 'rec', t: 'Recibido', w: 75, tipo: 'num', nofiltro: true, v: p => r4(bal(p.insumo_id).ent) },
+      { k: 'exi', t: 'Existencia', w: 80, tipo: 'num', nofiltro: true, v: p => r4(bal(p.insumo_id).exist) },
+      { k: 'ala', t: 'Alarma', w: 90, sel: true, v: p => bal(p.insumo_id).exc ? 'Se pasa' : 'OK', html: p => bal(p.insumo_id).exc ? '<span class="tag bad">Se pasa</span>' : '' },
+    ]),
+    toolbar: [
+      { ic: 'plus', t: 'Nueva requisa', c: 'c-new', puede: () => can.crearReq(), fn: () => { location.hash = 'requisas/nueva'; } },
+      { ic: 'list', t: 'Ver insumo (pedido, comprado, recibido)', c: 'c-ver', req: true, fn: p => verInsumo(p.insumo_id) },
+      { ic: 'up', t: 'Cargar presupuesto (Proyectos)', c: 'c-env', puede: () => can.importar(), fn: () => { location.hash = 'proyectos/' + S.obra.id; } },
+    ],
+  });
+}
+// ----- Almacén: inventario y movimientos en tabla -----
+function tablaInventario(W, rows) {
+  const editar = can.almacen() || can.crearOC();
+  const pedir = x => x.min > 0 && x.b.exist < x.min - EPS;
+  tablaGrid(W, {
+    id: 'gIN', titulo: 'Inventario', rows, key: x => x.i.id, sort: 'des', dir: 1, per: 250,
+    nombreSel: x => `${x.i.clave} · ${(x.i.descripcion || '').slice(0, 60)}`, abrir: x => verInsumo(x.i.id), clase: x => pedir(x) ? 'gx' : '',
+    cols: [
+      { k: 'cla', t: 'Clave', w: 110, v: x => x.i.clave || '' },
+      { k: 'des', t: 'Insumo', w: 280, v: x => x.i.descripcion || '' },
+      { k: 'fam', t: 'Familia', w: 120, sel: true, v: x => x.i.familia || '' },
+      { k: 'uni', t: 'Unidad', w: 60, sel: true, v: x => x.i.unidad || '' },
+      { k: 'ent', t: 'Recibido', w: 85, tipo: 'num', nofiltro: true, v: x => r4(x.b.ent) },
+      { k: 'sal', t: 'Consumido', w: 85, tipo: 'num', nofiltro: true, v: x => r4(x.b.sal) },
+      { k: 'exi', t: 'Existencia', w: 85, tipo: 'num', nofiltro: true, v: x => r4(x.b.exist), html: x => `<b>${fCant(x.b.exist)}</b>` },
+      { k: 'min', t: 'Mínimo', w: 70, tipo: 'num', nofiltro: true, v: x => x.min || '' },
+      { k: 'ped', t: 'Hay que pedir', w: 95, sel: true, v: x => pedir(x) ? 'SÍ' : 'NO', html: x => pedir(x) ? '<span class="tag bad">Pedir</span>' : '' },
+    ],
+    toolbar: [
+      { ic: 'box', t: 'Inventario inicial', c: 'c-new', puede: () => can.almacen(), fn: () => { location.hash = 'almacen/inventario/inicial'; } },
+      { ic: 'list', t: 'Ver insumo', c: 'c-ver', req: true, fn: x => verInsumo(x.i.id) },
+      { ic: 'edit', t: 'Poner existencia mínima', c: 'c-edi', req: true, puede: () => editar, fn: async x => { const v = await confirmar('Existencia mínima', `${esc(x.i.descripcion)} (${esc(x.i.unidad)}). Actual: ${x.min || 'sin mínimo'}.`, { ok: 'Guardar', pedir: 'Mínimo' }); if (v === null) return; await guardarMinimo(x.i.id, v); ir('almacen/inventario'); } },
+      { ic: 'plus', t: 'Mínimo de otro insumo', c: 'c-env', puede: () => editar, fn: () => minimoOtroInsumo() },
+    ],
+  });
+}
+function tablaMovimientos(W) {
+  const tipoN = m => (MOV[m.tipo] || { n: m.tipo }).n;
+  tablaGrid(W, {
+    id: 'gMV', titulo: 'Movimientos de almacén', rows: S.d.movimientos, key: m => m.id, sort: 'fecha', dir: -1, fecha: m => m.fecha,
+    nombreSel: m => `${m.folio} · ${tipoN(m)}`, abrir: m => { location.hash = 'almacen/movimientos/' + m.id; },
+    cols: [
+      { k: 'folio', t: 'Folio', w: 90, v: m => m.folio, html: m => `<a href="#almacen/movimientos/${m.id}">${esc(m.folio)}</a>` },
+      { k: 'fecha', t: 'Fecha', w: 85, tipo: 'fecha', v: m => m.fecha },
+      { k: 'es', t: 'Entrada / salida', w: 100, sel: true, v: m => ((MOV[m.tipo] || {}).s || 0) > 0 ? 'Entrada' : 'Salida' },
+      { k: 'tipo', t: 'Tipo', w: 150, sel: true, v: tipoN, html: m => movTag(m) },
+      { k: 'ref', t: 'Referencia', w: 170, v: m => movRef(m) || '' },
+      { k: 'per', t: 'Persona', w: 150, v: m => m.persona || '' },
+      { k: 'reg', t: 'Registró', w: 140, v: m => perfilNombre(m.usuario) },
+      { k: 'ren', t: 'Renglones', w: 70, tipo: 'num', nofiltro: true, v: m => movItems(m.id).length },
+      { k: 'pase', t: 'Pase', w: 85, v: m => m.pase_folio || '' },
+      { k: 'rem', t: 'Factura / remisión', w: 120, v: m => m.remision || '' },
+      { k: 'est', t: 'Estado', w: 95, sel: true, v: m => m.estado === 'en_transito' ? 'En tránsito' : 'Aplicado' },
+    ],
+    toolbar: [
+      { ic: 'truck', t: 'Recibir material', c: 'c-new', puede: () => can.almacen(), fn: () => { location.hash = 'almacen/recibir'; } },
+      { ic: 'send', t: 'Entregar material', c: 'c-env', puede: () => can.almacen(), fn: () => { location.hash = 'almacen/entregar'; } },
+      { ic: 'list', t: 'Ver detalle / imprimir vale', c: 'c-ver', req: true, fn: m => { location.hash = 'almacen/movimientos/' + m.id; } },
+    ],
+  });
+}
+// ----- Estimaciones en tabla -----
+function tablaEstimaciones(el, L, puede, hay) {
+  tablaGrid(el, {
+    id: 'gES', titulo: 'Estimaciones', rows: L, key: e => e.id, sort: 'num', dir: -1, fecha: e => e.fecha,
+    nombreSel: e => `Estimación ${e.nombre || e.numero}`, abrir: e => { location.hash = 'estimaciones/e:' + e.id; },
+    cols: [
+      { k: 'num', t: 'Nº', w: 55, v: e => num(e.numero), html: e => `<a href="#estimaciones/e:${e.id}"><b>${esc(e.nombre || e.numero)}</b></a>` },
+      { k: 'tipo', t: 'Tipo', w: 110, sel: true, v: e => e.tipo || '' },
+      { k: 'ini', t: 'Del', w: 85, tipo: 'fecha', v: e => e.periodo_ini || '' },
+      { k: 'fin', t: 'Al', w: 85, tipo: 'fecha', v: e => e.periodo_fin || '' },
+      { k: 'fecha', t: 'Fecha', w: 85, tipo: 'fecha', v: e => e.fecha || '' },
+      { k: 'est', t: 'Estado', w: 105, sel: true, v: e => (EST_EST[e.estado] || [e.estado])[0], html: e => tag(EST_EST, e.estado) },
+      { k: 'mon', t: 'Monto', w: 115, tipo: 'mon', sum: true, v: e => r4(importesEst(e).monto) },
+      { k: 'amo', t: 'Amort. anticipo', w: 105, tipo: 'mon', sum: true, v: e => r4(importesEst(e).amort) },
+      { k: 'neto', t: 'Importe neto', w: 115, tipo: 'mon', sum: true, v: e => r4(importesEst(e).neto) },
+      { k: 'tot', t: 'Total a cobrar', w: 120, tipo: 'mon', sum: true, v: e => r4(importesEst(e).total) },
+    ],
+    toolbar: [
+      { ic: 'plus', t: 'Nueva estimación', c: 'c-new', puede: () => puede && hay, fn: () => nuevaEst() },
+      { ic: 'up', t: 'Cargar estimación de Excel', c: 'c-env', puede: () => puede, fn: () => importarEstimacion($('#esImp')) },
+      { ic: 'list', t: 'Ver / capturar estimación', c: 'c-ver', req: true, fn: e => { location.hash = 'estimaciones/e:' + e.id; } },
+      { ic: 'report', t: 'Excel de la estimación (carátula y generadores)', c: 'c-edi', req: true, fn: e => exportarEst(e) },
+      { ic: 'print', t: 'Imprimir / PDF', c: 'c-imp', req: true, fn: e => imprimirEst(e) },
+    ],
+  });
+}
+// ----- Trabajadores en tabla (se pueden marcar varios para asignar) -----
+function tablaTrabajadores(el, L) {
+  const ed = perm('editar_personal');
+  tablaGrid(el, {
+    id: 'gTR', titulo: 'Trabajadores', rows: L, key: t => t.id, sort: 'no', dir: 1, per: 250, multi: ed,
+    nombreSel: t => `${t.no_empleado} · ${t.nombre}`, abrir: t => fichaTrabajador(t.id),
+    cols: [
+      { k: 'no', t: 'No.', w: 60, v: t => num(t.no_empleado) || t.no_empleado },
+      { k: 'nom', t: 'Nombre', w: 230, v: t => t.nombre || '', html: t => `<b>${esc(t.nombre)}</b>` },
+      { k: 'ofi', t: 'Oficio', w: 130, sel: true, v: t => t.puesto || '' },
+      { k: 'cat', t: 'Categoría', w: 110, sel: true, v: t => t.categoria || '' },
+      { k: 'aju', t: 'Ajustero', w: 140, sel: true, v: t => t.es_ajustero ? '(ES AJUSTERO)' : (t.ajustero || '') },
+      { k: 'con', t: 'Contrato', w: 100, sel: true, v: t => { const o = S.d.obras.find(x => x.id === t.obra_id); return o ? (o.contrato || o.clave) : 'SIN ASIGNAR'; } },
+      { k: 'hor', t: 'Horario', w: 80, sel: true, v: t => t.horario || '' },
+      { k: 'sup', t: 'Supervisor', w: 140, sel: true, v: t => perfilNombre(t.supervisor_id) },
+      { k: 'est', t: 'Estado', w: 80, sel: true, v: t => t.estatus === 'baja' ? 'Baja' : 'Activo', html: t => t.estatus === 'baja' ? '<span class="tag bad">Baja</span>' : '<span class="tag ok">Activo</span>' },
+    ],
+    toolbar: [
+      { ic: 'list', t: 'Ver ficha del trabajador', c: 'c-ver', req: true, fn: t => fichaTrabajador(t.id) },
+      { ic: 'users', t: 'Asignar contrato, horario y supervisor a los marcados', c: 'c-edi', req: 'multi', puede: () => ed, fn: (t, b, sels) => asignarTrabajadores(sels.map(x => x.id), () => { S._grid.gTR.ms.clear(); ir('personal/lista'); }) },
+    ],
+  });
+}
+// ----- Nómina en tabla -----
+function gridNomina(el, D, sueldo) {
+  const v = x => x === 1 ? '1' : x === 0 ? '' : String(x);
+  tablaGrid(el, {
+    id: 'gNO', titulo: 'Nómina', rows: D.filas, key: f => String(f.no), sort: 'no', dir: 1, per: 1000, clsTabla: 'nom',
+    nombreSel: f => `${f.no} · ${f.nombre}`, abrir: f => { const t = (S.d.trabajadores || []).find(x => String(x.no_empleado) === String(f.no)); if (t) fichaTrabajador(t.id); },
+    cols: [
+      { k: 'no', t: 'No.', w: 55, v: f => num(f.no) || f.no },
+      { k: 'nom', t: 'Nombre', w: 210, v: f => f.nombre || '', html: f => `<b>${esc(f.nombre)}</b>${f.estatus === 'baja' ? ' <span class="tag bad">BAJA</span>' : ''}` },
+      { k: 'pue', t: 'Puesto', w: 110, sel: true, v: f => f.puesto || '' },
+      { k: 'aju', t: 'Ajustero', w: 120, sel: true, v: f => f.ajustero || f.empresa || '' },
+    ].concat(D.dias.map((d, k) => ({ k: 'd' + k, t: d, th: `${diaSem(d).slice(0, 2)}<br>${d.slice(8)}`, thc: 'c', w: 34, nofiltro: true, tip: false, v: f => f.d[k] || 0,
+        cls: f => `c ${f.d[k] === 1 ? 'd1' : f.d[k] > 0 ? 'dh' : ''} ${f.rt && f.rt[k] ? 'dt' : ''}`,
+        html: f => `${v(f.d[k])}${f.rt && f.rt[k] ? '<i>⏰</i>' : ''}${f.he[k] ? `<sup>+${f.he[k]}</sup>` : ''}`, xl: f => f.d[k] || '' })))
+    .concat([
+      { k: 'dias', t: 'Días', w: 55, tipo: 'num', sum: true, nofiltro: true, v: f => f.dias, html: f => `<b>${fCant(f.dias)}</b>` },
+      { k: 'he', t: 'HE', w: 50, tipo: 'num', sum: true, nofiltro: true, v: f => f.heT || 0 },
+      { k: 'fal', t: 'Faltas', w: 55, tipo: 'num', sum: true, nofiltro: true, v: f => f.faltas || 0 },
+    ]).concat(sueldo ? [
+      { k: 'sd', t: 'Salario', w: 90, tipo: 'mon', nofiltro: true, v: f => f.sd != null ? f.sd : '' },
+      { k: 'id', t: 'Importe días', w: 105, tipo: 'mon', sum: true, nofiltro: true, v: f => f.impDias != null ? f.impDias : '' },
+      { k: 'ih', t: 'Importe HE', w: 95, tipo: 'mon', sum: true, nofiltro: true, v: f => f.impHE != null ? f.impHE : '' },
+    ] : []),
+    toolbar: [
+      { ic: 'list', t: 'Ver ficha del trabajador', c: 'c-ver', req: true, fn: f => { const t = (S.d.trabajadores || []).find(x => String(x.no_empleado) === String(f.no)); if (t) fichaTrabajador(t.id); else toast('No encontré al trabajador'); } },
+    ],
+  });
 }
 
 // ----- Órdenes de compra en tabla -----
@@ -2005,17 +2221,21 @@ function vistaInventario(W) {
   const ids = new Set(Object.values(S.B).filter(b => b.ent > 0 || b.sal !== 0 || Math.abs(b.exist) > EPS).map(b => b.insumo_id)); (S.d.minimos || []).forEach(m => ids.add(m.insumo_id));
   const rows = [...ids].map(id => ({ b: bal(id), i: insumo(id) || {}, min: minimoDe(id) }));
   const editar = can.almacen() || can.crearOC();
+  if (esPC()) return tablaInventario(W, rows);
   W.innerHTML = `<div class="row" style="margin-bottom:10px"><input class="i" id="inQ" placeholder="Buscar…" style="max-width:320px"><label class="sm row" style="gap:6px"><input type="checkbox" id="inM"> Solo los que hay que pedir</label><span class="sp"></span>${can.almacen() ? `<a class="btn" href="#almacen/inventario/inicial">${ic('box', 16)} Inventario inicial</a>` : ''}${editar ? `<button class="btn" id="inAdd">${ic('plus', 16)} Mínimo de otro insumo</button>` : ''}<button class="btn" id="inX">${ic('down', 16)} Excel</button></div><div id="inR"></div>`;
   const pintar = () => { const q = $('#inQ').value.trim().toUpperCase(), sm = $('#inM').checked; const f = rows.filter(x => (!q || (x.i.clave + ' ' + x.i.descripcion).toUpperCase().includes(q)) && (!sm || (x.min > 0 && x.b.exist < x.min - EPS)));
     $('#inR').innerHTML = f.length ? `<div class="tw"><table class="t"><tr><th>Clave</th><th>Insumo</th><th>Unidad</th><th class="n">Recibido</th><th class="n">Consumido</th><th class="n">Existencia</th><th class="n">Mínimo</th><th></th></tr>${f.map(x => { const pedir = x.min > 0 && x.b.exist < x.min - EPS; return `<tr class="${pedir ? 'xbad' : ''}"><td class="mono">${esc(x.i.clave)}</td><td class="d">${esc(x.i.descripcion)}</td><td>${esc(x.i.unidad)}</td><td class="n">${fCant(x.b.ent)}</td><td class="n">${fCant(x.b.sal)}</td><td class="n"><b>${fCant(x.b.exist)}</b></td><td class="n">${editar ? `<input class="i num" style="width:90px;padding:6px 8px" data-min="${x.i.id}" value="${x.min || ''}" placeholder="—">` : fCant(x.min)}</td><td>${pedir ? '<span class="tag bad">Hay que pedir</span>' : ''}</td></tr>`; }).join('')}</table></div>` : '<div class="card empty">Nada que mostrar.</div>';
     $$('[data-min]').forEach(inp => inp.onchange = () => guardarMinimo(inp.dataset.min, inp.value));
   };
   $('#inQ').oninput = pintar; $('#inM').onchange = pintar; pintar();
-  if ($('#inAdd')) $('#inAdd').onclick = () => modal(`<h3 class="mh">Existencia mínima</h3><div class="rel"><input class="i" id="mnB" placeholder="Busca el insumo…"></div><div id="mnS" class="sm" style="margin:10px 0"></div><label class="f">Mínimo<input class="i num" id="mnV" inputmode="decimal"></label><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" id="mnX">Cancelar</button><button class="btn p" id="mnOk">Guardar</button></div>`, (box, close) => {
+  if ($('#inAdd')) $('#inAdd').onclick = minimoOtroInsumo;
+  $('#inX').onclick = () => exportar(`Inventario ${S.obra.clave} ${fFecha(hoyISO()).replace(/\//g, '-')}`, [{ name: 'Inventario', rows: [['Clave', 'Insumo', 'Unidad', 'Recibido', 'Consumido', 'Existencia', 'Mínimo', 'Pedir']].concat(rows.map(x => [x.i.clave, x.i.descripcion, x.i.unidad, x.b.ent, x.b.sal, x.b.exist, x.min || '', x.min > 0 && x.b.exist < x.min - EPS ? 'SÍ' : ''])), widths: [20, 60, 8, 12, 12, 12, 10, 8], wrap: [1] }]);
+}
+function minimoOtroInsumo() {
+  modal(`<h3 class="mh">Existencia mínima</h3><div class="rel"><input class="i" id="mnB" placeholder="Busca el insumo…"></div><div id="mnS" class="sm" style="margin:10px 0"></div><label class="f">Mínimo<input class="i num" id="mnV" inputmode="decimal"></label><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" id="mnX">Cancelar</button><button class="btn p" id="mnOk">Guardar</button></div>`, (box, close) => {
     let sel = null; buscadorInsumo($('#mnB', box), i => { sel = i; $('#mnS', box).textContent = i.descripcion + ' · ' + i.unidad; $('#mnB', box).value = ''; });
     $('#mnX', box).onclick = close; $('#mnOk', box).onclick = async () => { if (!sel) return toast('Elige el insumo'); await guardarMinimo(sel.id, $('#mnV', box).value); close(); ir('almacen/inventario'); };
   });
-  $('#inX').onclick = () => exportar(`Inventario ${S.obra.clave} ${fFecha(hoyISO()).replace(/\//g, '-')}`, [{ name: 'Inventario', rows: [['Clave', 'Insumo', 'Unidad', 'Recibido', 'Consumido', 'Existencia', 'Mínimo', 'Pedir']].concat(rows.map(x => [x.i.clave, x.i.descripcion, x.i.unidad, x.b.ent, x.b.sal, x.b.exist, x.min || '', x.min > 0 && x.b.exist < x.min - EPS ? 'SÍ' : ''])), widths: [20, 60, 8, 12, 12, 12, 10, 8], wrap: [1] }]);
 }
 async function guardarMinimo(insumoId, v) {
   const val = num(v); const ex = (S.d.minimos || []).find(m => m.insumo_id === insumoId);
@@ -2042,6 +2262,7 @@ function vistaMovimientos(W, id) {
     $('#mvP').onclick = async () => { const fir = await firmaDe(m.id); imprimir(`${encabezadoImp(M.s > 0 ? 'ENTRADA DE ALMACÉN' : 'VALE DE SALIDA DE ALMACÉN', m.folio)}<table style="margin-bottom:8px"><tr><td><b>Fecha:</b> ${fFecha(m.fecha)}</td><td><b>Tipo:</b> ${esc(M.n)}</td><td><b>Referencia:</b> ${esc(ref ? ref.folio : movRef(m))}</td><td><b>${M.s > 0 ? 'Entregó' : 'Recibió'}:</b> ${esc(m.persona || '')}</td></tr></table><table><tr><th>#</th><th>Material</th><th>Unidad</th><th>Cantidad</th></tr>${its.map((i, k) => `<tr><td>${k + 1}</td><td>${esc(i.descripcion)}</td><td>${esc(i.unidad)}</td><td style="text-align:right">${fCant(i.cantidad)}</td></tr>`).join('')}</table><table style="margin-top:40px;border:0;table-layout:fixed"><tr><td style="border:0;text-align:center;vertical-align:bottom;width:50%;padding-top:46px"><div style="border-top:1px solid #000;margin:0 20px">Almacén<br>${esc(perfilNombre(m.usuario))}</div></td><td style="border:0;text-align:center;vertical-align:bottom;width:50%;padding-top:${fir ? 0 : 46}px">${fir}<div style="border-top:1px solid #000;margin:0 20px">${M.s > 0 ? 'Entregó' : 'Recibió'}<br>${esc(m.persona || '')}</div></td></tr></table>`); };
     return;
   }
+  if (esPC()) return tablaMovimientos(W);
   const T = Object.keys(MOV); let f = '';
   W.innerHTML = `<div class="row" style="margin-bottom:10px"><select class="i" id="mvT" style="max-width:280px"><option value="">Todos los movimientos</option>${T.map(t => `<option value="${t}">${MOV[t].n}</option>`).join('')}</select></div><div class="card" style="padding:0" id="mvL"></div>`;
   const pintar = () => { const rows = S.d.movimientos.filter(m => !f || m.tipo === f).slice().reverse(); $('#mvL').innerHTML = rows.length ? `<div class="list">${rows.map(itemMov).join('')}</div>` : '<div class="empty">Sin movimientos.</div>'; };
@@ -2638,7 +2859,8 @@ function vistaTrabajadores(W) {
   const sel = new Set();
   const filtrados = () => { const q = $('#trQ').value.trim().toUpperCase(), e = $('#trE').value, s = $('#trS').value; f = S._fTrab = $('#trF').value;
     return (S.d.trabajadores || []).filter(t => (f === 'todos' || (f === 'sin' ? !t.obra_id : t.obra_id === S.obra.id)) && (!e || t.ajustero === e) && (!s || t.estatus === s) && (!q || (t.no_empleado + ' ' + t.nombre).toUpperCase().includes(q))).sort((a, b) => num(a.no_empleado) - num(b.no_empleado)); };
-  const pintar = () => { const L = filtrados();
+  if (esPC() && $('#trAs')) $('#trAs').style.display = 'none';
+  const pintar = () => { if (esPC()) return tablaTrabajadores($('#trR'), filtrados()); const L = filtrados();
     $('#trR').innerHTML = `<div class="sm" style="margin-bottom:6px">${L.length} trabajadores</div><div class="tw"><table class="t"><tr>${perm('editar_personal') ? '<th><input type="checkbox" id="trAll"></th>' : ''}<th>No.</th><th>Nombre</th><th>Oficio</th><th>Categoría</th><th>Ajustero</th><th>Contrato</th><th>Horario</th><th>Supervisor</th><th>Estado</th></tr>${L.slice(0, 800).map(t => { const o = S.d.obras.find(x => x.id === t.obra_id); return `<tr class="click" data-id="${t.id}">${perm('editar_personal') ? `<td><input type="checkbox" class="trC" value="${t.id}" ${sel.has(t.id) ? 'checked' : ''}></td>` : ''}<td class="mono">${esc(t.no_empleado)}</td><td><b>${esc(t.nombre)}</b></td><td class="xs">${esc(t.puesto || '')}</td><td class="xs">${esc(t.categoria || '')}</td><td class="xs">${t.es_ajustero ? '<span class="tag br">Ajustero</span>' : esc(t.ajustero || '')}</td><td class="xs">${o ? esc(o.contrato || o.clave) : `<span class="tag warn">Sin asignar${t.obra_integra ? ' (' + esc(t.obra_integra) + ')' : ''}</span>`}</td><td>${t.horario}</td><td class="xs">${esc(perfilNombre(t.supervisor_id))}</td><td>${t.estatus === 'baja' ? '<span class="tag bad">Baja</span>' : '<span class="tag ok">Activo</span>'}</td></tr>`; }).join('')}</table></div>`;
     $$('#trR tr.click').forEach(tr => tr.onclick = e => { if (e.target.closest('input')) return; fichaTrabajador(tr.dataset.id); });
     $$('#trR .trC').forEach(c => c.onchange = () => { c.checked ? sel.add(c.value) : sel.delete(c.value); if ($('#trAs')) { $('#trAs').disabled = !sel.size; $('#trAs').textContent = sel.size ? `Asignar ${sel.size} seleccionados…` : 'Asignar seleccionados…'; } });
@@ -2926,6 +3148,7 @@ function snapshotNomina(N, per) {
     heSinAsis: N.heSinAsis.map(x => ({ fecha: x.h.fecha, no: x.t.no_empleado, nombre: x.t.nombre, horas: num(x.h.horas), capturo: perfilNombre(x.h.capturo) })) };
 }
 function tablaNomina(D, sueldo) {
+  if (esPC()) { setTimeout(() => { const el = $('#nomG'); if (el) gridNomina(el, D, sueldo); }); return '<div id="nomG"></div>'; }
   const v = x => x === 1 ? '1' : x === 0 ? '' : String(x);
   return `<div class="tw"><table class="t nom"><tr><th>No.</th><th>Nombre</th><th>Ajustero</th>${D.dias.map(d => `<th class="c">${diaSem(d).slice(0, 2)}<br>${d.slice(8)}</th>`).join('')}<th class="n">Días</th><th class="n">HE</th><th class="n">Faltas</th>${sueldo ? '<th class="n">Salario</th><th class="n">Importe días</th><th class="n">Importe HE</th>' : ''}</tr>
     ${D.filas.map(f => `<tr><td class="mono">${esc(f.no)}</td><td class="nm"><b>${esc(f.nombre)}</b><div class="xs">${esc([f.puesto, f.categoria].filter(Boolean).join(' · '))}${f.estatus === 'baja' ? ' · <span style="color:var(--bad)">BAJA</span>' : ''}</div></td><td class="xs">${esc(f.ajustero || f.empresa || '')}</td>${f.d.map((x, k) => `<td class="c ${x === 1 ? 'd1' : x > 0 ? 'dh' : ''} ${f.rt && f.rt[k] ? 'dt' : ''}" title="${f.rt && f.rt[k] ? 'Llegó ' + txtRet(f.rt[k]) + ' tarde' : ''}">${v(x)}${f.rt && f.rt[k] ? '<i>⏰</i>' : ''}${f.he[k] ? `<sup>+${f.he[k]}</sup>` : ''}</td>`).join('')}<td class="n"><b>${fCant(f.dias)}</b></td><td class="n">${f.heT ? fCant(f.heT) : ''}</td><td class="n">${f.faltas || ''}</td>${sueldo ? `<td class="n">${f.sd != null ? fMon(f.sd) : '—'}</td><td class="n">${f.impDias != null ? fMon(f.impDias) : '—'}</td><td class="n">${f.impHE != null ? fMon(f.impHE) : '—'}</td>` : ''}</tr>`).join('')}</table></div>`;
@@ -3299,11 +3522,12 @@ function listaEst(W) {
       <div class="kpi"><div class="l">Cobrado</div><div class="v">${fMonE(cob.total)}</div><div class="s">Por estimar: ${fMonE(T.total - acum.monto)}</div></div></div>
     ${!hay ? `<div class="alert info">Primero carga el <b>catálogo de conceptos del contrato</b> (los conceptos con su precio de venta al cliente) en la pestaña <a href="#estimaciones/catalogo">Catálogo del contrato</a>.</div>` : ''}
     <div class="card"><h2>Estimaciones <span class="tag">${L.length}</span><span class="sp"></span>${puede ? `<button class="btn sm" id="esI">${ic('up', 16)} Cargar de Excel</button>` : ''}${puede && hay ? `<button class="btn p sm" id="esN">${ic('plus', 16)} Nueva estimación</button>` : ''}</h2>
-    ${L.length ? `<div class="tw"><table class="t"><tr><th>Nº</th><th>Tipo</th><th>Periodo</th><th>Fecha</th><th class="n">Monto</th><th class="n">Importe neto</th><th class="n">Total a cobrar</th><th>Estado</th></tr>
+    ${L.length && esPC() ? '<div id="esG"></div>' : L.length ? `<div class="tw"><table class="t"><tr><th>Nº</th><th>Tipo</th><th>Periodo</th><th>Fecha</th><th class="n">Monto</th><th class="n">Importe neto</th><th class="n">Total a cobrar</th><th>Estado</th></tr>
       ${L.slice().reverse().map(e => { const r = importesEst(e); return `<tr class="click" onclick="location.hash='estimaciones/e:${e.id}'"><td><b>${esc(e.nombre || e.numero)}</b></td><td class="xs">${esc(e.tipo)}</td><td class="xs">${fFecha(e.periodo_ini)} al ${fFecha(e.periodo_fin)}</td><td>${fFecha(e.fecha)}</td><td class="n">${fMonE(r.monto)}</td><td class="n">${fMonE(r.neto)}</td><td class="n"><b>${fMonE(r.total)}</b></td><td>${tag(EST_EST, e.estado)}</td></tr>`; }).join('')}</table></div>`
       : '<div class="empty sm">Todavía no hay estimaciones.</div>'}</div><div id="esImp"></div>`;
   if ($('#esN')) $('#esN').onclick = nuevaEst;
   if ($('#esI')) $('#esI').onclick = () => importarEstimacion($('#esImp'));
+  if ($('#esG')) { const c = $('#esG').closest('.card'); if (c) { c.style.background = 'none'; c.style.boxShadow = 'none'; c.style.border = '0'; c.style.padding = '0'; const h = c.querySelector('h2'); if (h) h.remove(); } tablaEstimaciones($('#esG'), L, puede, hay); }
 }
 async function nuevaEst() {
   const L = estimsObra(), cfg = cfgEst(), ult = L.filter(estVig).slice(-1)[0];

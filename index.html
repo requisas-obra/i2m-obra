@@ -92,6 +92,9 @@ table.g td .tag{font-size:11px;padding:1px 7px}
 .gtb:hover:not(:disabled){filter:brightness(1.12);border:0}
 .gtsel{margin-left:8px;color:var(--ink2)}
 [data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#15161a;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;padding:5px 9px;border-radius:7px;z-index:50;pointer-events:none}
+table.nom td.dt{display:table-cell}table.g.nom td.d1{background:var(--ok-l)!important;font-weight:700}table.g.nom td.dh{background:var(--warn-l)!important}table.g.nom td.c,table.g.nom th.c{text-align:center;padding:4px 2px}
+table.g tfoot td{position:sticky;bottom:0;background:#f1efe9;border-top:2px solid var(--line);z-index:1}
+table.g td.gn input{margin:0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Layout */
@@ -396,8 +399,8 @@ table.nom td.d1{background:var(--ok-l);font-weight:700}table.nom td.dh{backgroun
 <div id="toast"></div>
 <script src="config.js"></script>
 <script src="seed.js"></script>
-<script src="xlsx-lite.js?v=20261215e"></script>
-<script src="app.js?v=20261215e"></script>
+<script src="xlsx-lite.js?v=20261215f"></script>
+<script src="app.js?v=20261215f"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:' && window.I2M_CONFIG && I2M_CONFIG.supabaseUrl) {
   navigator.serviceWorker.register('sw.js').catch(()=>{});
